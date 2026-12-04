@@ -21,6 +21,7 @@
   });
   const defaultAngle = -.58;
   let angle = defaultAngle;
+  let roofView = false;
   const format = value => value.toLocaleString('es-MX',{maximumFractionDigits:1}) + ' W';
 
   function draw(modules) {
@@ -33,6 +34,7 @@
     const scale = Math.min(width / 16,height / 11);
     const sin = Math.sin(angle), cos = Math.cos(angle);
     const faces = [];
+    let layer = 0;
     function point(x,y,z) {
       const depth = sin*x + cos*z;
       return [width/2 + scale*(cos*x - sin*z), height*.62 + scale*(.49*depth-.87*y), .87*depth+.49*y];
@@ -45,7 +47,7 @@
       for (const [indices,shade] of sides) {
         const pts = indices.map(i=>vertices[i]);
         const rgb = [16,8,0].map(shift=>Math.round(((color>>shift)&255)*shade));
-        faces.push({pts,depth:pts.reduce((sum,p)=>sum+p[2],0)/4,fill:'rgb('+rgb.join(',')+')'});
+        faces.push({pts,layer,depth:pts.reduce((sum,p)=>sum+p[2],0)/4,fill:'rgb('+rgb.join(',')+')'});
       }
     }
     // Place the open sides toward the viewer so the desks remain visible.
@@ -72,7 +74,23 @@
       box(x-.5,2.78,z,.98,.08,.11,switches[3].checked?0x49ae94:0x647783);
       box(x,2.78,z-.47,.1,.08,.96,0x647783);
     }
-    for(const face of faces.sort((a,b)=>a.depth-b.depth)){
+    if (roofView) {
+      layer = 1;
+      box(-5,3.1,-3.5,10,.16,7,0xcaced1);
+      layer = 2;
+      for (let i=0; i<(modules??0); i++) {
+        const x=-4.7+(i%6)*1.58, z=-3.15+Math.floor(i/6)*1.6;
+        layer = 2;
+        box(x,3.27,z,1.43,.08,1.42,0x8595a3);
+        layer = 3;
+        for (const dx of [.04,.73]) {
+          for (const dz of [.04,.50,.96]) {
+            box(x+dx,3.35,z+dz,.65,.02,.42,0x365e92);
+          }
+        }
+      }
+    }
+    for(const face of faces.sort((a,b)=>a.layer-b.layer || a.depth-b.depth)){
       ctx.beginPath();face.pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
       ctx.fillStyle=face.fill;ctx.fill();ctx.strokeStyle='rgba(12,34,50,.16)';ctx.lineWidth=.6;ctx.stroke();
     }
@@ -107,6 +125,12 @@
   }
   document.querySelector('.school-controls').addEventListener('input',update);
   function turn(delta){angle+=delta;update();}
+  byId('roof-view').onclick=()=>{
+    roofView=!roofView;
+    byId('roof-view').setAttribute('aria-pressed',String(roofView));
+    byId('roof-view').textContent=roofView?'Ver interior':'Ver azotea';
+    update();
+  };
   byId('rotate-left').onclick=()=>turn(-.2);
   byId('rotate-right').onclick=()=>turn(.2);
   byId('reset-view').onclick=()=>{angle=defaultAngle;update();};

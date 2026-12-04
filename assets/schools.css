@@ -16,3 +16,4 @@
 .school-controls h2:not(:first-child){margin-top:1.6rem}
 .school-controls small {display:block}.school-results {display:flex;justify-content:space-between;gap:8px;margin:12px 0}.school-results strong {display:block;font-size:clamp(1rem,2.5vw,1.6rem)}
 @media(max-width:760px){.school-grid{display:flex;flex-direction:column}.school-main{padding:0 12px}.school-results{padding:12px}}
+.camera-tools {flex-wrap:wrap}.camera-tools button[aria-pressed=true]{background:#ffb51b;color:#071b3b}
