@@ -1,0 +1,44 @@
+/* Photon Labs: identidad compartida por las tres páginas. */
+:root{--navy:#071b3b;--green:#15965b;--gold:#ffb51b;--paper:#f4f7fb;--photon-border:#29415f;--photon-text:#eaf0f7;--photon-muted:#c3d0df;--photon-title:'Manrope',system-ui,sans-serif;--photon-body:'DM Sans',system-ui,sans-serif}
+body.ambiente,body.ambiente .page{background:#071b3b;color:var(--photon-text);font-family:var(--photon-body);font-size:1rem;line-height:1.65}
+body.ambiente .page{background:radial-gradient(ellipse at 95% 10%,#12355b 0,transparent 50%),var(--navy)}
+h1,h2,h3,h4,.photon-wordmark,.photon-seal>span{font-family:var(--photon-title)}
+button,input,select,textarea{font-family:var(--photon-body)}
+body .photon-header{width:min(1160px,calc(100% - 48px));height:auto;min-height:112px;padding:16px 0;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:1px solid var(--photon-border);background:transparent}
+body .photon-brand{display:inline-flex;align-items:center;gap:16px;color:#fff;text-decoration:none;flex-shrink:0;letter-spacing:normal}
+body .photon-brand img{display:block;width:108px;height:72px;object-fit:contain;flex:none}
+.photon-wordmark{font-size:1.18rem;font-weight:800;letter-spacing:.12em;line-height:1.35}
+.photon-wordmark small{display:block;font-family:var(--photon-body);font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--photon-muted);margin-top:6px}
+body .photon-header nav,body .photon-footer nav{display:flex;gap:8px;align-items:center;width:auto;flex-wrap:wrap}
+body .photon-header nav a,body .photon-footer nav a{color:var(--photon-text);text-decoration:none;font-size:.875rem;font-weight:600;padding:10px 14px;border-radius:4px;border-bottom:2px solid transparent}
+body .photon-header nav a:hover,body .photon-footer nav a:hover{background:#163453;color:#fff}
+body .photon-header nav a[aria-current=page],body .photon-footer nav a[aria-current=page]{color:var(--gold);border-bottom-color:var(--gold)}
+body .photon-footer{width:min(1160px,calc(100% - 48px));margin:56px auto 0;padding:28px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;border-top:1px solid var(--photon-border);color:var(--photon-muted)}
+.photon-footer-info{display:grid;gap:4px;font-size:.8125rem;line-height:1.5}
+.photon-footer-info strong{color:#fff;font-size:.875rem}
+body .photon-footer .photon-brand img{width:90px;height:60px}
+body .photon-footer .photon-wordmark{font-size:1rem}
+.photon-seal{display:flex;align-items:center;gap:14px;margin:0 0 24px;padding-bottom:16px;border-bottom:1px solid #29415f}
+.photon-seal img{width:96px;height:64px;object-fit:contain;flex:none}
+.photon-seal>span{font-weight:800;font-size:.875rem;letter-spacing:.08em;line-height:1.5}
+.photon-seal small{display:block;font-family:var(--photon-body);font-size:.75rem;font-weight:500;letter-spacing:.06em}
+.sidebar .photon-seal,.planner-aside .photon-seal{color:var(--navy);border-color:#c9d7e3;gap:10px}
+.sidebar .photon-seal img,.planner-aside .photon-seal img{width:80px;height:54px}
+.cover-copy .photon-seal{color:white;max-width:360px;border-color:#ffffff4d;margin-bottom:20px}
+.cover-copy .photon-seal small{color:#ffce69}
+body.ambiente :is(.solutions article,.quote-start,.planner,.request-section,.flow-card,.sidebar,.devices-section,.guide .card){background:#f4f7fb;color:#10233f}
+body.ambiente .planner-aside{background:#eaf3ef}
+body.ambiente :is(.intro p,.section-heading>p,.guide>p,.guide-grid p,.cfe-copy p,.faq details p){color:var(--photon-muted)}
+body.ambiente :is(.sidebar,.planner,.devices-section,.guide .card) p{color:#52647d}
+body.ambiente .analysis-card,body.ambiente .daylight{background:#0c2444;border-color:var(--photon-border)}
+body.ambiente .analysis-card p{color:var(--photon-muted)}
+body :is(.cta,.button,.experience-button,.quote-bridge>a){font-family:var(--photon-body);background:var(--gold);color:var(--navy);border:1px solid var(--gold);border-radius:5px;font-size:.9375rem;font-weight:700;text-decoration:none;min-height:44px}
+body :is(.cta,.button,.experience-button,.quote-bridge>a):hover{background:#ffca53;color:var(--navy);border-color:#ffca53}
+body .button.secondary{background:transparent;color:var(--navy);border-color:#9aadbf}
+body :is(.studio,.planner,.request-section,.flow-card,.quote-start,.quote-photo,.studio-preview,.solar-cover){border-radius:8px}
+body :is(.seg,.orient,.segments) button{font-family:var(--photon-body);border-radius:4px}
+body :is(.seg,.orient,.segments) button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+body :is(.panel-kicker,.group-title,.eyebrow,.section-label){font-family:var(--photon-body)}
+body :is(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+@media(max-width:760px){body .photon-header{width:calc(100% - 32px);min-height:0;flex-wrap:wrap;gap:10px;padding:14px 0}body .photon-brand{gap:10px}body .photon-brand img{width:84px;height:56px}.photon-wordmark{font-size:1rem;letter-spacing:.08em}.photon-wordmark small{font-size:.75rem;letter-spacing:0}body .photon-header nav{width:100%;justify-content:space-between;gap:4px}body .photon-header nav a{padding:9px 10px;font-size:.875rem}body .photon-footer{width:calc(100% - 32px);align-items:flex-start;flex-direction:column;gap:20px;margin-top:36px}body .photon-footer nav a{padding:9px 8px}.cover-copy .photon-seal img{width:78px;height:52px}.cover-copy .photon-seal{gap:10px;margin-bottom:16px}}
+@media print{body.ambiente,body.ambiente .page{background:#fff;color:#071b3b}.photon-header,.photon-footer{break-inside:avoid}.photon-header nav,.photon-footer nav{display:none!important}body .photon-brand,.photon-wordmark,.photon-wordmark small,.photon-footer-info strong{color:#071b3b}}
