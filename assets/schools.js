@@ -62,7 +62,8 @@
       script.onload=resolve;script.onerror=reject;script.src=src;document.head.append(script);
     });
     try {
-      await Promise.all(['assets/three.min.js','assets/visor-canvas.js?v=mobile2','assets/aula-3d.js?v=mobile2'].map(load));
+      await Promise.all(['assets/three.min.js','assets/visor-canvas.js?v=studio3','assets/aula-acabados.js','assets/aula-3d.js?v=studio3'].map(load));
+      await load('assets/arquitectura.js');
       model=classroom(view);
       model.roof(roof);
       update();

@@ -55,15 +55,18 @@ function softwareRenderer(maxWidth=1050) {
       const night=!sunLight.intensity, key=scene.userData.shadowRevision;
       const rebuild=shadowKey!==key || !shadowDepth;
       if(rebuild){shadowDepth=new Float32Array(shadowSize*shadowSize).fill(-Infinity);shadowKey=key;}
+      const room=scene.userData.classroomLighting;
       const faces=[];
       scene.traverseVisible(mesh=>{
         if(!mesh.isMesh) return;
-        const {position,uv}=mesh.geometry.attributes, index=mesh.geometry.index;
+        const {position,uv,normal:vertexNormal}=mesh.geometry.attributes, index=mesh.geometry.index;
+        const normalMatrix=room&&vertexNormal?new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld):null;
         const vertices=[];
         for(let i=0;i<position.count;i++) {
           const world=new THREE.Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
           const clip=world.clone().project(camera);
-          vertices.push({world, x:(clip.x+1)*width/2, y:(1-clip.y)*height/2, z:clip.z,
+          const lightNormal=normalMatrix?new THREE.Vector3().fromBufferAttribute(vertexNormal,i).applyNormalMatrix(normalMatrix):null;
+          vertices.push({world, lit:lightNormal?lightNormal.dot(dir):0, invW:room?1/Math.max(.01,-world.clone().applyMatrix4(camera.matrixWorldInverse).z):1, x:(clip.x+1)*width/2, y:(1-clip.y)*height/2, z:clip.z,
             shadow:{x:(world.dot(right)/extent+.5)*shadowSize,y:(world.dot(up)/extent+.5)*shadowSize,z:world.dot(dir)},
             u:uv?.getX(i)||0,v:uv?.getY(i)||0});
         }
@@ -78,10 +81,15 @@ function softwareRenderer(maxWidth=1050) {
           });
           const normal=new THREE.Vector3().subVectors(b.world,a.world).cross(new THREE.Vector3().subVectors(c.world,a.world)).normalize();
           if((mesh.material.side!==THREE.DoubleSide && normal.dot(new THREE.Vector3().subVectors(camera.position,a.world))<=0) || Math.min(a.z,b.z,c.z)<-1 || Math.max(a.z,b.z,c.z)>1) continue;
-          faces.push({a,b,c,mat:mesh.material, incidence:Math.max(0,normal.dot(dir))});
+          let sheen=0;
+          if(room){
+            const halfway=camera.position.clone().sub(a.world).normalize().add(dir).normalize();
+            sheen=Math.pow(Math.max(0,normal.dot(halfway)),16)*(1-(mesh.material.roughness??1));
+          }
+          faces.push({a,b,c,mat:mesh.material,sheen, incidence:Math.max(0,normal.dot(dir))});
         }
       });
-      for(const {a,b,c,mat,incidence} of faces) {
+      for(const {a,b,c,mat,incidence,sheen} of faces) {
         const tex=pixels(mat.map), tint=mat.color.getHex(), emission=mat.emissive?.getHex()||0;
         const base=[tint>>16,(tint>>8)&255,tint&255],glow=[emission>>16,(emission>>8)&255,emission&255];
         raster(a,b,c,width,height,(j,u,v,w)=>{
@@ -90,12 +98,26 @@ function softwareRenderer(maxWidth=1050) {
 
           const sa=a.shadow,sb=b.shadow,sc=c.shadow;
           const sx=Math.round(sa.x*u+sb.x*v+sc.x*w),sy=Math.round(sa.y*u+sb.y*v+sc.y*w);
-          const blocked=shadowDepth[sy*shadowSize+sx]>(sa.z*u+sb.z*v+sc.z*w+.11);
-          const shade=night?.29:.62+(blocked?.03:.45)*incidence;
+          // Perspective-correct interpolation keeps soft shadows and textures attached to surfaces.
+          if(room){
+            const divisor=u*a.invW+v*b.invW+w*c.invW;
+            u=u*a.invW/divisor;v=v*b.invW/divisor;w=1-u-v;
+          }
+          const depthAtLight=sa.z*u+sb.z*v+sc.z*w+.11;
+          let blocked=shadowDepth[sy*shadowSize+sx]>depthAtLight?1:0;
+          if(room && !night){
+            const X=(sa.x*u+sb.x*v+sc.x*w),Y=(sa.y*u+sb.y*v+sc.y*w);
+            const left=Math.floor(X),top=Math.floor(Y),dx=X-left,dy=Y-top;
+            const at=top*shadowSize+left;
+            blocked=(1-dy)*((1-dx)*(shadowDepth[at]>depthAtLight)+dx*(shadowDepth[at+1]>depthAtLight))
+              +dy*((1-dx)*(shadowDepth[at+shadowSize]>depthAtLight)+dx*(shadowDepth[at+shadowSize+1]>depthAtLight));
+          }
+          const shade=room ? scene.userData.roomFill + (night?0:.25-.21*blocked)*Math.max(0,a.lit*u+b.lit*v+c.lit*w)
+            : night?.29:.62+(blocked?.03:.45)*incidence;
           const offset=tex?sampleOffset(tex,mat.map,a.u*u+b.u*v+c.u*w,a.v*u+b.v*v+c.v*w):0;
           if(mat.alphaTest && tex && tex.data[offset+3]<115) return;
           depth[j]=z;
-          for(let k=0;k<3;k++) image.data[4*j+k]=base[k]*(tex?tex.data[offset+k]/255:1)*shade+glow[k]*mat.emissiveIntensity;
+          for(let k=0;k<3;k++) image.data[4*j+k]=base[k]*(tex?tex.data[offset+k]/255:1)*shade+glow[k]*mat.emissiveIntensity+(room&&!night?36*sheen:0);
         });
       }
       context.putImageData(image,0,0);
