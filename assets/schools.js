@@ -19,6 +19,54 @@
     dailyHours.append(label);
     return {input,watts:count*power};
   });
+  const formatValue = (value, digits=2) => value.toLocaleString('es-MX',{maximumFractionDigits:digits});
+  const money = value => '$'+formatValue(value,0)+' MXN';
+  function updateStudy(daily,peak){
+    const read = id => el(id).validity.valid ? el(id).valueAsNumber : NaN;
+    const hsp=read('hsp'), count=read('modules'), series=read('series');
+    const targetHours=read('backup'), essential=read('essential');
+    const days=read('days-used'), fraction=read('coincidence')/100;
+    const rate=read('rate'), extras=read('extras'), wp=Number(el('wp').value);
+    const production=count*wp/1000*hsp*.8;
+    const panelTarget=Math.ceil(daily/(wp/1000*hsp*.8));
+    const commercial=wp===550;
+    const branches=count/series;
+    const even=Number.isInteger(branches);
+    const validArray=Number.isFinite(count+series+hsp+daily);
+    const vmp=series*41.96, voc=series*49.90;
+    const coldVoc=voc*(1+.00275*25); // Example minimum cell temperature of 0 °C.
+    const imp=branches*13.11, isc=branches*14;
+    const faults=[];
+    if(!even) faults.push('Reparte todos los paneles en ramas de igual longitud.');
+    if(even && commercial){
+      if(vmp<150 || vmp>250) faults.push('Vmp fuera de la ventana de 150–250 V.');
+      if(coldVoc>=250) faults.push('Voc estimado a 0 °C alcanza o supera 250 V.');
+      if(imp>18 || isc>18) faults.push('La corriente del arreglo excede el criterio conservador de 18 A.');
+      if(count*wp>4000) faults.push('La entrada supera 4 kWp.');
+    }
+    const arrangement=even && commercial
+      ? series+' en serie × '+branches+' ramas en paralelo. '+formatValue(vmp)+' Vmp, '+formatValue(imp)+' A, '+formatValue(voc)+' Voc ('+formatValue(coldVoc)+' V a 0 °C) y '+formatValue(isc)+' A de cortocircuito.'
+      : 'Para verificar voltajes y corrientes, selecciona el JA Solar de 550 W y usa ramas iguales.';
+    el('array-report').textContent=validArray
+      ? 'Objetivo diario: '+formatValue(daily)+' kWh. Se requieren al menos '+panelTarget+' paneles por energía con '+hsp+' HSP y 20 % de pérdidas. Tu azotea tiene '+count+' ('+formatValue(count*wp/1000)+' kWp), con '+formatValue(production)+' kWh/día teóricos. '+arrangement
+      : 'Revisa el horario, las horas solares y la cantidad de paneles.';
+    const compatible=validArray && commercial && !faults.length;
+    el('electrical').classList.toggle('attention',!compatible || peak>3000);
+    const summary=compatible?'El arreglo pasa los límites FV evaluados.':faults.join(' ') || 'Faltan datos del arreglo comercial.';
+    const demand=Number.isFinite(daily)?' Demanda simultánea programada: '+formatValue(peak)+' W. '+(peak>3000?'Supera los 3,000 W de salida. Escalona cargas, especialmente la climatización.':'Dentro de los 3,000 W continuos. Revisa picos de arranque.'):'';
+    el('electrical').textContent=summary+demand;
+    const modules=Math.max(2,Math.ceil(essential*targetHours/(4560*.9)));
+    const validBank=Number.isFinite(modules) && modules<=16;
+    el('storage').textContent=validBank
+      ? 'Para '+formatValue(essential)+' W durante '+formatValue(targetHours)+' h: 1 en serie × '+modules+' baterías en paralelo, 48 V y '+modules*100+' Ah. Capacidad nominal '+formatValue(modules*4.8)+' kWh; disponible en CA '+formatValue(modules*4.56*.9)+' kWh. Autonomía aproximada '+formatValue(modules*4560*.9/essential)+' h desde carga completa, sin aporte solar. Se suponen 90 % de eficiencia y al menos 200 Ah según el manual del inversor.'
+      : 'Revisa los datos del respaldo. Este escenario admite hasta 16 módulos en paralelo.';
+    const investment=count*2494+13250+modules*37202+extras;
+    const avoided=Math.min(daily,production*fraction)*days;
+    const saving=avoided*rate;
+    el('finance').textContent=compatible && validBank && Number.isFinite(investment+saving)
+      ? 'Inversión inicial '+money(investment)+' (paneles '+money(count*2494)+', inversor '+money(13250)+', baterías '+money(modules*37202)+' e instalación '+money(extras)+'). Energía de red evitada: '+formatValue(avoided)+' kWh/año. Ahorro: '+money(saving)+'/año. '+(saving>0?'Recuperación simple: '+formatValue(investment/saving,1)+' años.':'Sin recuperación con ahorro cero.')+' Supone uso escalonado dentro del límite, sin pago por excedentes, cargos fijos, mantenimiento ni reposiciones.'
+      : 'Para cotizar, usa un arreglo comercial válido y completa los datos de respaldo, calendario, tarifa e instalación.';
+  }
   function updateDaily(){
     const totals=schedule.map(({input,watts})=>{
       const valid=input.value!==''&&input.validity.valid;
@@ -28,11 +76,13 @@
     const daily=totals.reduce((sum,wh)=>sum+wh,0)/1000;
     const peak=schedule.reduce((sum,device,i)=>sum+(totals[i]>0?device.watts:0),0);
     const format=new Intl.NumberFormat('es-MX',{maximumFractionDigits:3});
+    updateStudy(daily,peak);
     el('daily-total').textContent=Number.isFinite(daily)
       ? format.format(daily)+' kWh al día · Hasta '+format.format(peak)+' W si coinciden todos los equipos programados.'
       : 'Escribe un tiempo de 0 a 24 horas para cada equipo.';
   }
-  dailyHours.addEventListener('input',updateDaily);
+  for(const area of [dailyHours,el('proyecto'),document.querySelector('aside.school-controls')]) area.addEventListener('input',updateDaily);
+  el('print-study').onclick=()=>{el('proyecto').querySelector('details').open=true;window.print();};
   updateDaily();
   const view=el('room');
   let model=null;
