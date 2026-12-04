@@ -8,6 +8,32 @@
     input.type='checkbox';input.setAttribute('role','switch');label.append(input);el('switches').append(label);
     return {input,watts:count*power};
   });
+  const dailyHours=el('daily-hours');
+  const schedule=devices.map(([name,count,power],index)=>{
+    const label=document.createElement('label');
+    const caption=document.createElement('span');
+    caption.textContent=name+' · '+count+' × '+power+' W · h/día';
+    const input=document.createElement('input');
+    Object.assign(input,{type:'number',min:'0',max:'24',step:'any',value:[5,2,3,4][index]});
+    label.append(caption,input);
+    dailyHours.append(label);
+    return {input,watts:count*power};
+  });
+  function updateDaily(){
+    const totals=schedule.map(({input,watts})=>{
+      const valid=input.value!==''&&input.validity.valid;
+      input.setAttribute('aria-invalid',String(!valid));
+      return valid?input.valueAsNumber*watts:NaN;
+    });
+    const daily=totals.reduce((sum,wh)=>sum+wh,0)/1000;
+    const peak=schedule.reduce((sum,device,i)=>sum+(totals[i]>0?device.watts:0),0);
+    const format=new Intl.NumberFormat('es-MX',{maximumFractionDigits:3});
+    el('daily-total').textContent=Number.isFinite(daily)
+      ? format.format(daily)+' kWh al día · Hasta '+format.format(peak)+' W si coinciden todos los equipos programados.'
+      : 'Escribe un tiempo de 0 a 24 horas para cada equipo.';
+  }
+  dailyHours.addEventListener('input',updateDaily);
+  updateDaily();
   const view=el('room');
   let model=null;
   function showPlan(){
@@ -50,7 +76,7 @@
         '<rect x="'+(55+i%6*65)+'" y="'+(32+Math.floor(i/6)*55)+'" width="55" height="43" fill="#244c74" stroke="#dce6ee"/>').join('');
     }
   }
-  document.querySelector('.school-controls').addEventListener('input',update);
+  document.querySelector('aside.school-controls').addEventListener('input',update);
   el('roof-view').onclick=()=>{roof=!roof;el('roof-view').setAttribute('aria-pressed',String(roof));el('roof-view').textContent=roof?'Ver interior':'Ver azotea';model?.roof(roof);update();};
   el('rotate-left').onclick=()=>model?.turn(-.20);el('rotate-right').onclick=()=>model?.turn(.20);
   el('reset-view').onclick=()=>model?.reset();
