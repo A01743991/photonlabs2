@@ -1,7 +1,7 @@
 'use strict';
 
 // Visor de compatibilidad. Usa las mismas mallas, texturas y dirección solar que WebGL.
-function softwareRenderer() {
+function softwareRenderer(maxWidth=1050) {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', {alpha:false});
   const maps = new WeakMap();
@@ -41,7 +41,7 @@ function softwareRenderer() {
   return {
     domElement:canvas, shadowMap:{}, setPixelRatio(){},
     setSize(w,h) {
-      const scale=Math.min(1,1050/w,680/h);
+      const scale=Math.min(1,maxWidth/w,680/h);
       canvas.width=Math.max(1,Math.round(w*scale)); canvas.height=Math.max(1,Math.round(h*scale));
     },
     render(scene,camera) {

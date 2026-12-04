@@ -3,11 +3,12 @@ let sunLight; // Direction used by the shared software renderer.
 function classroom(view) {
   const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(68,1,.08,75);
   scene.background=new T.Color(0xbed3df);
+  const mobile=matchMedia('(max-width: 800px), (pointer: coarse)').matches;
   let renderer;
-  try {renderer=new T.WebGLRenderer({antialias:true});}
-  catch {renderer=softwareRenderer();}
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
-  renderer.shadowMap.enabled=true;
+  try {renderer=new T.WebGLRenderer({antialias:!mobile, powerPreference:mobile?"low-power":"default"});}
+  catch {renderer=softwareRenderer(mobile?520:1050);}
+  renderer.setPixelRatio(mobile?1:Math.min(devicePixelRatio,1.6));
+  renderer.shadowMap.enabled=!mobile;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   view.append(renderer.domElement);
   const hemi=new T.HemisphereLight(0xf8fbff,0xab9e89,2);
@@ -113,9 +114,18 @@ function classroom(view) {
     for(let k=-2;k<=2;k++)box(g,frame,0,.078,k*.29,1.27,.008,.012);
     panels.push(g);}
   let roofMode=false,angle=0,pitch=0,zoom=1,last;
+  let width=0,height=0,pendingFrame=0;
   function render(){
+    if(!pendingFrame) pendingFrame=requestAnimationFrame(()=>{
+      pendingFrame=0;
+      try { paint(); }
+      catch(error){ console.error(error);view.dispatchEvent(new Event('room-unavailable')); }
+    });
+  }
+  function paint(){
     const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-    renderer.setSize(w,h);camera.aspect=w/h;
+    if(w!==width||h!==height){renderer.setSize(w,h);width=w;height=h;}
+    camera.aspect=w/h;
     if(roofMode){const a=.62+angle;camera.position.set(14*Math.sin(a),12+pitch*4,14*Math.cos(a));camera.lookAt(0,2,0);camera.fov=54/zoom;}
     else {camera.position.set(2.85,1.68,3.86);const a=-.35+angle;camera.lookAt(2.85+Math.sin(a),1.60+pitch,3.86-Math.cos(a));camera.fov=73/zoom;}
     camera.updateProjectionMatrix();renderer.render(scene,camera);
@@ -133,7 +143,9 @@ function classroom(view) {
   view.onlostpointercapture=()=>{last=null;};
   view.onpointermove=e=>{if(last){angle-=(e.clientX-last[0])*.005;pitch=Math.max(-.8,Math.min(.8,pitch+(e.clientY-last[1])*.004));last=[e.clientX,e.clientY];render();}};
   view.onwheel=e=>{e.preventDefault();zoom=Math.max(.8,Math.min(1.8,zoom-Math.sign(e.deltaY)*.08));render();};
-  new ResizeObserver(render).observe(view);
+  renderer.domElement.addEventListener('webglcontextlost',()=>view.dispatchEvent(new Event('room-unavailable')));
+  if(window.ResizeObserver)new ResizeObserver(render).observe(view);
+  else window.addEventListener('resize',render);
   return {turn(d){angle+=d;render();},reset,roof(v){roofMode=v;reset();},update(n,active,tilt,light){
     roof.visible=roofMode;interior.visible=!roofMode;equipment.visible=active[2];led.emissive.set(active[0]?0xfff0c8:0x000000);
     chalk.emissive.set(active[1]?0x18354a:0);display.emissive.set(0x184766);

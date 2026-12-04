@@ -8,7 +8,17 @@
     input.type='checkbox';input.setAttribute('role','switch');label.append(input);el('switches').append(label);
     return {input,watts:count*power};
   });
-  const view=el('room'), model=classroom(view);
+  const view=el('room');
+  let model=null;
+  function showPlan(){
+    model=null;
+    view.querySelector('canvas')?.remove();
+    el('room-plan').style.display='block';
+    el('room-state').textContent='Vista de planta. Puedes alternar aula y azotea y ajustar todos los equipos.';
+    for(const id of ['rotate-left','rotate-right','reset-view']) el(id).disabled=true;
+    update();
+  }
+  view.addEventListener('room-unavailable',showPlan);
   const watts=n=>Math.round(n).toLocaleString('es-MX')+' W';
   let roof=false;
   function update(){
@@ -31,12 +41,38 @@
     else if(used) advice='Para sostener '+watts(used)+' con esta luz y la reserva del 10 %, el cálculo da '+Math.ceil(used/(perPanel*.9))+' paneles en total. Confirma espacio útil, sombras y horas de uso antes de comprar.';
     el('advice').textContent=advice;
     const tilt=orientation==='optimal'?Math.acos(sun):orientation==='down'?Math.PI:0;
-    model.update(valid?n:0,loads.map(d=>d.input.checked),tilt,light);
+    if(model) model.update(valid?n:0,loads.map(d=>d.input.checked),tilt,light);
+    else {
+      el('plan-interior').style.display=roof?'none':'';
+      el('plan-roof').style.display=roof?'':'none';
+      el('plan-title').textContent=roof?'Azotea · '+(valid?n:'—')+' paneles':'Vista de planta · aula';
+      el('plan-panels').innerHTML=Array.from({length:valid?n:0},(_,i)=>
+        '<rect x="'+(55+i%6*65)+'" y="'+(32+Math.floor(i/6)*55)+'" width="55" height="43" fill="#244c74" stroke="#dce6ee"/>').join('');
+    }
   }
   document.querySelector('.school-controls').addEventListener('input',update);
-  el('roof-view').onclick=()=>{roof=!roof;el('roof-view').setAttribute('aria-pressed',String(roof));el('roof-view').textContent=roof?'Ver interior':'Ver azotea';model.roof(roof);update();};
-  el('rotate-left').onclick=()=>model.turn(-.20);el('rotate-right').onclick=()=>model.turn(.20);
-  el('reset-view').onclick=model.reset;
-  view.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();model.turn(e.key==='ArrowLeft'?-.2:.2);}};
+  el('roof-view').onclick=()=>{roof=!roof;el('roof-view').setAttribute('aria-pressed',String(roof));el('roof-view').textContent=roof?'Ver interior':'Ver azotea';model?.roof(roof);update();};
+  el('rotate-left').onclick=()=>model?.turn(-.20);el('rotate-right').onclick=()=>model?.turn(.20);
+  el('reset-view').onclick=()=>model?.reset();
+  view.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();model?.turn(e.key==='ArrowLeft'?-.2:.2);}};
   update();
+  async function loadViewer(){
+    const load=src=>new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.onload=resolve;script.onerror=reject;script.src=src;document.head.append(script);
+    });
+    try {
+      await Promise.all(['assets/three.min.js','assets/visor-canvas.js?v=mobile2','assets/aula-3d.js?v=mobile2'].map(load));
+      model=classroom(view);
+      model.roof(roof);
+      update();
+      requestAnimationFrame(()=>{
+        if(!model)return;
+        el('room-plan').style.display='none';
+        el('room-state').textContent='';
+        for(const id of ['rotate-left','rotate-right','reset-view']) el(id).disabled=false;
+      });
+    } catch(error){console.error(error);showPlan();}
+  }
+  loadViewer();
 })();
