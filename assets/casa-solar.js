@@ -194,6 +194,8 @@ const notes={optimal:night?'El soporte conserva su última posición.':`Seguimie
   up:'La cara activa queda horizontal hacia el cielo.',down:'La cara activa mira hacia el suelo.'};
 $('orientation-note').textContent=notes[state.orientation];
 let demand=0,valid=true;appliances.forEach((a,i)=>{const w=number('watts-'+i,1,20000);if($('use-'+i).checked){if(w===null)valid=false;else demand+=w;}const enough=r&&w!==null&&r.power>=w;$('status-'+i).textContent=w===null?'Revisa la potencia':!r?'Pendiente de potencia nominal':enough?(a[3]?'Marcha posible · arranque sin validar':'Alcanza por separado'):'No alcanza por separado';});
+applyLoadLimit(r?.power, appliances.map((a,i)=>({input:$('use-'+i),watts:number('watts-'+i,1,20000)})), $('home-warning'));
+appliances.forEach((a,i)=>{if($('use-'+i).disabled) $('status-'+i).textContent='Encendido bloqueado';});
 drawAnalysis(r,p,n,f/100,inv,valid?demand:null,light);
 $('instant').textContent=r?fmt(r.power)+' W':'Pendiente';$('demand').textContent=valid?fmt(demand)+' W':'Revisar';$('margin').textContent=r&&valid?(r.power-demand>=0?'+':'−')+fmt(Math.abs(r.power-demand))+' W':'—';
 $('balance').textContent=!r?'Confirma los watts de tu panel o elige un modelo de catálogo para explorar cargas.':!valid?'Corrige la potencia de los equipos seleccionados.':night?'Generación solar: 0 W. No se incluye alimentación de red ni batería.':demand===0?'Selecciona aparatos para comparar su consumo simultáneo.':demand<=r.power?'La potencia de marcha alcanza para el conjunto seleccionado. Los motores necesitan validar su pico de arranque.':`Faltan ${fmt(demand-r.power)} W para el conjunto seleccionado; reduce cargas o aumenta la capacidad del sistema.`;
