@@ -2,11 +2,17 @@
 (() => {
   const el=id=>document.getElementById(id);
   const devices=[['Luminarias de plafón',12,36],['Proyector',1,250],['Computadoras portátiles',12,65],['Climatización de casete',1,1600]];
-  const loads=devices.map(([name,count,power])=>{
-    const label=document.createElement('label'),input=document.createElement('input');
-    label.innerHTML='<span>'+name+'<small>'+count+' × '+power+' W de referencia</small></span>';
-    input.type='checkbox';input.setAttribute('role','switch');label.append(input);el('switches').append(label);
-    return {input,watts:count*power};
+  const state={time:'noon',orientation:'fixed',floors:1};
+  const read=id=>el(id).validity.valid ? el(id).valueAsNumber : NaN;
+  const selected=()=>solarCatalog[Number(el('panel').value)];
+  const panelWatts=()=>selected().p ?? read('base-watts');
+  const loads=devices.map(([name,count,power],i)=>{
+    const card=document.createElement('div');
+    card.className='device';
+    card.innerHTML='<span class="icon" aria-hidden="true">'+['💡','📽️','💻','❄️'][i]+'</span><label><input type="checkbox" role="switch">'+name+'</label><details><summary>Editar potencia del equipo</summary><label>W por unidad<input type="number" min="1" max="20000" step="any" value="'+power+'"></label></details><small>'+count+' unidades</small><span class="status"></span>';
+    el('switches').append(card);
+    const field=card.querySelector('[type=number]');
+    return {input:card.querySelector('[type=checkbox]'),status:card.querySelector('.status'),get watts(){return field.validity.valid ? count*field.valueAsNumber : NaN;}};
   });
   const dailyHours=el('daily-hours');
   const schedule=devices.map(([name,count,power],index)=>{
@@ -17,22 +23,21 @@
     Object.assign(input,{type:'number',min:'0',max:'24',step:'any',value:[5,2,3,4][index]});
     label.append(caption,input);
     dailyHours.append(label);
-    return {input,watts:count*power};
+    return {input,caption,get watts(){return loads[index].watts;}};
   });
   const formatValue = (value, digits=2) => value.toLocaleString('es-MX',{maximumFractionDigits:digits});
   const money = value => '$'+formatValue(value,0)+' MXN';
   function updateStudy(daily,peak){
-    const read = id => el(id).validity.valid ? el(id).valueAsNumber : NaN;
     const hsp=read('hsp'), count=read('modules'), series=read('series');
     const targetHours=read('backup'), essential=read('essential');
     const days=read('days-used'), fraction=read('coincidence')/100;
-    const rate=read('rate'), extras=read('extras'), wp=Number(el('wp').value);
-    const production=count*wp/1000*hsp*.8;
-    const panelTarget=Math.ceil(daily/(wp/1000*hsp*.8));
-    const commercial=wp===550;
+    const rate=read('rate'), extras=read('extras'), wp=panelWatts();
+    const production=count*wp/1000*hsp*(read('factor')/100);
+    const panelTarget=Math.ceil(daily/(wp/1000*hsp*(read('factor')/100)));
+    const commercial=selected().p===550;
     const branches=count/series;
     const even=Number.isInteger(branches);
-    const validArray=Number.isFinite(count+series+hsp+daily);
+    const validArray=Number.isFinite(count+series+hsp+daily+production+panelTarget);
     const vmp=series*41.96, voc=series*49.90;
     const coldVoc=voc*(1+.00275*25); // Example minimum cell temperature of 0 °C.
     const imp=branches*13.11, isc=branches*14;
@@ -48,7 +53,7 @@
       ? series+' en serie × '+branches+' ramas en paralelo. '+formatValue(vmp)+' Vmp, '+formatValue(imp)+' A, '+formatValue(voc)+' Voc ('+formatValue(coldVoc)+' V a 0 °C) y '+formatValue(isc)+' A de cortocircuito.'
       : 'Para verificar voltajes y corrientes, selecciona el JA Solar de 550 W y usa ramas iguales.';
     el('array-report').textContent=validArray
-      ? 'Objetivo diario: '+formatValue(daily)+' kWh. Se requieren al menos '+panelTarget+' paneles por energía con '+hsp+' HSP y 20 % de pérdidas. Tu azotea tiene '+count+' ('+formatValue(count*wp/1000)+' kWp), con '+formatValue(production)+' kWh/día teóricos. '+arrangement
+      ? 'Objetivo diario: '+formatValue(daily)+' kWh. Se requieren al menos '+panelTarget+' paneles por energía con '+hsp+' HSP y '+(100-read('factor'))+' % de pérdidas. Tu azotea tiene '+count+' ('+formatValue(count*wp/1000)+' kWp), con '+formatValue(production)+' kWh/día teóricos. '+arrangement
       : 'Revisa el horario, las horas solares y la cantidad de paneles.';
     const compatible=validArray && commercial && !faults.length;
     el('electrical').classList.toggle('attention',!compatible || peak>3000);
@@ -68,7 +73,8 @@
       : 'Para cotizar, usa un arreglo comercial válido y completa los datos de respaldo, calendario, tarifa e instalación.';
   }
   function updateDaily(){
-    const totals=schedule.map(({input,watts})=>{
+    const totals=schedule.map(({input,watts,caption},i)=>{
+      caption.textContent=devices[i][0]+' · '+devices[i][1]+' × '+(Number.isFinite(watts)?formatValue(watts/devices[i][1]):'—')+' W · h/día';
       const valid=input.value!==''&&input.validity.valid;
       input.setAttribute('aria-invalid',String(!valid));
       return valid?input.valueAsNumber*watts:NaN;
@@ -81,67 +87,128 @@
       ? format.format(daily)+' kWh al día · Hasta '+format.format(peak)+' W si coinciden todos los equipos programados.'
       : 'Escribe un tiempo de 0 a 24 horas para cada equipo.';
   }
-  for(const area of [dailyHours,el('proyecto'),document.querySelector('aside.school-controls')]) area.addEventListener('input',updateDaily);
   el('print-study').onclick=()=>{el('proyecto').querySelector('details').open=true;window.print();};
-  updateDaily();
+  const {daylight,panelNormal,solar,drawAnalysis}=solarStudio(el,state,formatValue,()=>Number(el('light').value));
   const view=el('room');
-  let model=null;
+  let model=null, mode='cut', placing=false;
   function showPlan(){
     model=null;
     view.querySelector('canvas')?.remove();
     el('room-plan').style.display='block';
-    el('room-state').textContent='Vista de planta. Puedes alternar aula y azotea y ajustar todos los equipos.';
-    for(const id of ['rotate-left','rotate-right','reset-view']) el(id).disabled=true;
+    el('room-state').textContent='Vista de planta. Los controles solares siguen disponibles.';
+    for(const id of ['rotate-left','rotate-right','reset-view','zoom-in','zoom-out']) el(id).disabled=true;
     update();
   }
   view.addEventListener('room-unavailable',showPlan);
-  const watts=n=>Math.round(n).toLocaleString('es-MX')+' W';
-  let roof=false;
+  const watts=n=>Number.isFinite(n)?formatValue(n)+' W':'—';
+  function layout(n){
+    const cols=Math.min(6,Math.ceil(Math.sqrt(n*1.35))),rows=Math.ceil(n/cols);
+    const freeX=Math.max(0,4.9-((cols-1)*1.5+1.72)/2);
+    const freeZ=Math.max(0,4.4-((rows-1)*1.86+1.72)/2);
+    const x=read('offset-x')/100*freeX,z=read('offset-z')/100*freeZ;
+    return {freeX,freeZ,positions:Array.from({length:n},(_,i)=>{
+      const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols);
+      return [x+(i%cols-(inRow-1)/2)*1.5,z+(row-(rows-1)/2)*1.86];
+    })};
+  }
   function update(){
-    const n=el('modules').valueAsNumber;
-    const valid=Number.isInteger(n)&&n>=1&&n<=24;
-    const h=Number(el('hour').value),sun=Math.max(0,Math.cos((h-13)*Math.PI/12));
-    const light=Number(el('light').value)*sun;
-    const orientation=el('orientation').value;
-    const incidence=orientation==='down'?0:orientation==='up'?sun:1;
-    const perPanel=Number(el('wp').value)*.8*light*incidence;
-    const supply=valid?Math.min(3000,n*perPanel):null;
-    const {used}=applyLoadLimit(supply,loads,el('school-warning'));
-    el('generated').textContent=valid?watts(supply):'—';el('load').textContent=watts(used);
-    el('net').textContent=valid?watts(supply-used):'—';
-    el('clock').textContent=h+' h';el('modules').setAttribute('aria-invalid',String(!valid));
-    let advice='Activa los equipos que usarías durante la clase. Deja margen para variaciones de luz y revisa la potencia de arranque de la climatización.';
-    if(!valid) advice='Introduce entre 1 y 24 paneles.';
-    else if(!perPanel) advice='La configuración actual genera 0 W. Revisa el horario y la orientación. Para usar el aula de noche se necesita red o almacenamiento.';
-    else if(used>2700) advice='La demanda supera el margen del inversor de 3 kW. Reduce las cargas simultáneas o revisa la capacidad del inversor.';
-    else if(used) advice='Para sostener '+watts(used)+' con esta luz y la reserva del 10 %, el cálculo da '+Math.ceil(used/(perPanel*.9))+' paneles en total. Confirma espacio útil, sombras y horas de uso antes de comprar.';
-    el('advice').textContent=advice;
-    const tilt=orientation==='optimal'?Math.acos(sun):orientation==='down'?Math.PI:0;
-    if(model) model.update(valid?n:0,loads.map(d=>d.input.checked),tilt,light);
+    const n=read('modules'),p=panelWatts(),inv=read('inverter'),factor=read('factor')/100;
+    const m=selected(),light=daylight(),normal=panelNormal(light);
+    const result=Number.isFinite(n+p+factor+inv)?solar(p,n,light,factor,inv):null;
+    const {used}=applyLoadLimit(result?.power,loads,el('school-warning'));
+    const demand=loads.some(l=>l.input.checked&&!Number.isFinite(l.watts))?NaN:used;
+    loads.forEach(load=>load.status.textContent=load.input.checked?'Encendido · '+watts(load.watts):load.input.disabled?'Encendido bloqueado':'Disponible · '+watts(load.watts));
+    el('generated').textContent=watts(result?.power);el('load').textContent=watts(demand);
+    el('net').textContent=watts(result?result.power-demand:NaN);
+    el('base-input').hidden=!!m.p;
+    el('specs').textContent=m.p?m.p+' Wp · '+m.v+' Vmp · '+formatValue(m.i)+' mA. '+(m.p===550?'JA Solar JAM72S30-550/MR. Ficha y precio en el estudio de abajo.':'Referencia de catálogo.'):'Introduce la potencia nominal de la etiqueta de tu panel experimental.';
+    el('fit').textContent=m.p && Number.isFinite(n)?formatValue(n*m.w*m.h)+' m² de módulos · '+(n*m.w*m.h>63?'Supera los 63 m² de referencia.':'Dentro de los 63 m² de referencia.')+' Azotea de 90 m² con 30 % reservado. Montaje ilustrativo.':'Dimensiones o cantidad pendientes.';
+    el('module-reading').textContent=result&&m.v?m.v+' Vmp por módulo · '+formatValue(result.dc/n/m.v*1000)+' mA equivalentes en este escenario.':'Selecciona un panel con ficha para ver sus valores.';
+    el('tilt-controls').hidden=state.orientation!=='fixed';el('tilt-value').textContent=read('tilt')+'°';
+    el('orientation-note').textContent=({fixed:'La cara activa mira al sur del modelo.',up:'Cara activa horizontal hacia el cielo.',down:'Cara activa hacia el suelo.',optimal:'Seguimiento ideal del sol · '+formatValue(90-light.altitude)+'° de inclinación.'})[state.orientation];
+    const clock=String(Math.floor(light.minute/60)).padStart(2,'0')+':'+String(light.minute%60).padStart(2,'0');
+    el('hour-readout').textContent=state.time==='night'?'Noche':clock;
+    el('solar-hour').setAttribute('aria-valuetext',el('hour-readout').textContent);
+    el('sun-note').textContent=light.g?formatValue(light.altitude)+'° de altura solar · '+formatValue(light.g)+' W/m² de irradiancia simulada.':'Sin luz solar directa.';
+    el('advice').textContent=!result?'Completa una potencia, cantidad y límites válidos.':result.power===0?'Sin potencia solar disponible en esta posición y horario. Revisa orientación o respaldo.':used>result.power*.9?'Reduce las cargas encendidas para recuperar la reserva operativa del 10 %.':'Potencia disponible para nuevas cargas con reserva del 10 %: '+watts(Math.max(0,result.power*.9-used))+'. Verifica el arranque de la climatización.';
+    drawAnalysis(result,p,n,factor,inv,Number.isFinite(demand)?demand:null,light);
+    const arrangement=layout(Number.isFinite(n)?n:1);
+    if(!Number.isFinite(n)) arrangement.positions=[];
+    if(model) model.update(mode,state.floors,arrangement.positions,loads.map(d=>d.input.checked),normal,light);
     else {
-      el('plan-interior').style.display=roof?'none':'';
-      el('plan-roof').style.display=roof?'':'none';
-      el('plan-title').textContent=roof?'Azotea · '+(valid?n:'—')+' paneles':'Vista de planta · aula';
-      el('plan-panels').innerHTML=Array.from({length:valid?n:0},(_,i)=>
-        '<rect x="'+(55+i%6*65)+'" y="'+(32+Math.floor(i/6)*55)+'" width="55" height="43" fill="#244c74" stroke="#dce6ee"/>').join('');
+      el('plan-interior').style.display=mode==='roof'?'none':'';
+      el('plan-roof').style.display=mode==='roof'?'':'none';
+      el('plan-title').textContent=mode==='roof'?'Azotea · '+(Number.isFinite(n)?n:'—')+' paneles':'Vista de planta · aula';
+      el('plan-panels').innerHTML=arrangement.positions.map(([x,z])=>'<rect x="'+(250+x*43-23)+'" y="'+(155+z*31-21)+'" width="46" height="42" fill="#244c74" stroke="#dce6ee"/>').join('');
+    }
+    updateDaily();
+  }
+  function pickMode(next){
+    mode=next;place(false);
+    for(const [id,value] of [['cut-view','cut'],['interior-view','inside'],['roof-view','roof']]) el(id).setAttribute('aria-pressed',String(value===mode));
+    model?.reset();update();
+  }
+  function place(active){
+    placing=active;view.classList.toggle('placing',active);
+    el('place-array').setAttribute('aria-pressed',String(active));
+    el('place-array').textContent=active?'Cancelar colocación':'Elegir punto en la azotea';
+    el('placement-help').textContent=active?'Toca la superficie del techo para centrar el arreglo.':'Elige un punto en el modelo o usa los dos ajustes.';
+  }
+  el('place-array').onclick=()=>{if(placing)place(false);else{pickMode('roof');place(true);}};
+  view.addEventListener('pointerdown',e=>{
+    if(!placing)return;
+    e.stopImmediatePropagation();
+    let hit;
+    if(model)hit=model.roofPoint(e.clientX,e.clientY);
+    else{
+      const svg=el('room-plan'),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;
+      const pos=point.matrixTransform(svg.getScreenCTM().inverse());
+      hit=[(pos.x-250)/43,(pos.y-155)/31];
+    }
+    if(!hit||Math.abs(hit[0])>5||Math.abs(hit[1])>4.5)return;
+    const {freeX,freeZ}=layout(read('modules')||1);
+    const offset=(v,space)=>space?Math.max(-100,Math.min(100,Math.round(100*v/space))):0;
+    el('offset-x').value=offset(hit[0],freeX);el('offset-z').value=offset(hit[1],freeZ);place(false);update();
+  },true);
+  document.querySelector('main').addEventListener('input',e=>{
+    if(e.target.id==='solar-hour')state.time=read('solar-hour')===540?'day':read('solar-hour')===720?'noon':'custom';
+    if(['offset-x','offset-z'].includes(e.target.id)&&mode!=='roof')pickMode('roof');
+    markButtons();update();
+  });
+  function markButtons(){
+    for(const key of ['time','orientation','floors']){
+      document.querySelectorAll('[data-'+key+']').forEach(btn=>btn.setAttribute('aria-pressed',String(String(state[key])===btn.dataset[key])));
     }
   }
-  document.querySelector('aside.school-controls').addEventListener('input',update);
-  el('roof-view').onclick=()=>{roof=!roof;el('roof-view').setAttribute('aria-pressed',String(roof));el('roof-view').textContent=roof?'Ver interior':'Ver azotea';model?.roof(roof);update();};
-  el('rotate-left').onclick=()=>model?.turn(-.20);el('rotate-right').onclick=()=>model?.turn(.20);
+  for(const key of ['time','orientation','floors']){
+    for(const btn of document.querySelectorAll('[data-'+key+']'))btn.onclick=()=>{
+      state[key]=key==='floors'?Number(btn.dataset[key]):btn.dataset[key];
+      if(key==='time'&&state.time!=='night')el('solar-hour').value=state.time==='day'?540:720;
+      markButtons();update();
+    };
+  }
+  for(const [id,delta] of [['less',-1],['more',1]])el(id).onclick=()=>{
+    el('modules').value=Math.min(24,Math.max(1,Math.round(Number(el('modules').value)||0)+delta));update();
+  };
+  el('roof-view').onclick=()=>pickMode('roof');el('cut-view').onclick=()=>pickMode('cut');el('interior-view').onclick=()=>pickMode('inside');
+  el('rotate-left').onclick=()=>model?.turn(-.2);el('rotate-right').onclick=()=>model?.turn(.2);
+  el('zoom-in').onclick=()=>model?.magnify(1.1);el('zoom-out').onclick=()=>model?.magnify(1/1.1);
   el('reset-view').onclick=()=>model?.reset();
-  view.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();model?.turn(e.key==='ArrowLeft'?-.2:.2);}};
-  update();
+  view.onkeydown=e=>{
+    const actions={ArrowLeft:()=>model?.turn(-.15),ArrowRight:()=>model?.turn(.15),ArrowUp:()=>model?.incline(.1),ArrowDown:()=>model?.incline(-.1),'+':()=>model?.magnify(1.1),'-':()=>model?.magnify(1/1.1)};
+    if(actions[e.key]){e.preventDefault();actions[e.key]();}
+  };
+  markButtons();update();
   async function loadViewer(){
     const load=src=>new Promise((resolve,reject)=>{
       const script=document.createElement('script');
       script.onload=resolve;script.onerror=reject;script.src=src;document.head.append(script);
     });
     try {
-      await Promise.all(['assets/three.min.js','assets/visor-canvas.js?v=studio3','assets/aula-acabados.js','assets/aula-3d.js?v=studio3'].map(load));
-      await load('assets/arquitectura.js');
+      await Promise.all(['assets/three.min.js','assets/visor-canvas.js?v=studio3','assets/aula-acabados.js?v=aulastudio2','assets/aula-3d.js?v=aulastudio2'].map(load));
+      await load('assets/arquitectura.js?v=aulastudio2');
       model=classroom(view);
-      model.roof(roof);
+
       update();
       requestAnimationFrame(()=>{
         if(!model)return;

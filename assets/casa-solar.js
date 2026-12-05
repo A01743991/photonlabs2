@@ -1,35 +1,11 @@
 'use strict';
 const $=id=>document.getElementById(id), fmt=n=>new Intl.NumberFormat('es-MX',{maximumFractionDigits:2}).format(n);
-const catalog=[{p:null,v:null,i:null,w:1,h:1.6},{p:20,v:18.5,i:1090,w:.350,h:.440},{p:115,v:19,i:6040,w:.668,h:1.030},{p:360,v:38.4,i:9380,w:1.002,h:1.980}];
+const catalog=solarCatalog;
 const appliances=[['💡','Foco LED',10,false],['📺','Televisión',80,false],['📱','Cargar teléfono',15,false],['🚪','Portón eléctrico',500,true],['🥤','Licuadora',400,true],['💻','Laptop',65,false],['📶','Router',12,false],['🌀','Ventilador',50,true]];
 const state = {time:'custom', orientation:'fixed', floors:2};
 $('loads').innerHTML=appliances.map(([icon,name,w,motor],i)=>`<div class="device"><span class="icon" aria-hidden="true">${icon}</span><label><input id="use-${i}" type="checkbox">${name}</label><details><summary>Editar potencia del equipo</summary><div class="watts"><input id="watts-${i}" type="number" min="1" max="20000" value="${w}" aria-label="Potencia en watts: ${name}"><span>W</span></div></details><span id="status-${i}" class="status"></span>${motor?'<small class="small">Revisar pico de arranque</small>':''}</div>`).join('');
 function number(id,min,max,integer=false){const x=Number($(id).value);const ok=$(id).value.trim()!==''&&Number.isFinite(x)&&x>=min&&x<=max&&(!integer||Number.isInteger(x));$(id).setCustomValidity(ok?'':`Ingresa ${integer?'un entero':'un valor'} entre ${min} y ${max}`);return ok?x:null;}
-const radians = Math.PI / 180;
-function daylight(minute=Number($('solar-hour').value), night=state.time==='night') {
-  const stops = [[420,8,180], [540,30,700], [720,75,1000], [900,42,760], [1140,5,90]];
-  const end = stops.findIndex((stop, i) => i > 0 && minute <= stop[0]);
-  const [startMinute, startAltitude, startG] = stops[end - 1];
-  const [endMinute, endAltitude, endG] = stops[end];
-  const mix = (minute - startMinute) / (endMinute - startMinute);
-  const altitude = startAltitude + mix * (endAltitude-startAltitude);
-  const azimuth = (minute <= 720 ? (720-minute)/300 : (720-minute)/420) * 83 * radians;
-  const angle = altitude * radians;
-  return {minute, altitude, g:night ? 0 : startG + mix*(endG-startG),
-    direction:{x:Math.cos(angle)*Math.sin(azimuth), y:Math.sin(angle), z:Math.cos(angle)*Math.cos(azimuth)}};
-}
-function panelNormal(light) {
-  if (state.orientation === 'optimal') return light.direction;
-  if (state.orientation === 'down') return {x:0,y:-1,z:0};
-  const tilt = state.orientation === 'fixed' ? Number($('tilt').value)*radians : 0;
-  return {x:0,y:Math.cos(tilt),z:Math.sin(tilt)};
-}
-function solar(p,n,light,factor,inv) {
-  const normal=panelNormal(light), sun=light.direction;
-  const capture=Math.max(0, Math.min(1, normal.x*sun.x+normal.y*sun.y+normal.z*sun.z));
-  const dc = p*n*light.g/1000*capture;
-  return {dc,power:Math.min(dc*factor,inv)};
-}
+const {daylight,panelNormal,solar,drawAnalysis}=solarStudio($,state,fmt);
 let renderer,scene,camera,building,panelGroup,sunLight,windows=[],ambient,panels=[];
 const viewport=$('viewport');
 let yaw=.64,pitch=.63,distance=25.5,target={x:0,y:1.7,z:0};
@@ -95,7 +71,7 @@ function setup3D() {
       renderer.setSize(w,h);
       camera.aspect=w/h;
       // Mantener el terreno en cuadro incluso en pantallas verticales.
-      camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(19*radians)/Math.min(1,w/h)));
+      camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(19))/Math.min(1,w/h)));
       camera.updateProjectionMatrix();
       cameraUpdate();
     };
@@ -147,36 +123,6 @@ function pan(dx,dy){target.x-=dx*.012*Math.cos(yaw);target.z+=dx*.012*Math.sin(y
 for(const type of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(type,e=>{pointers.delete(e.pointerId);pinch=0;});viewport.addEventListener('contextmenu',e=>e.preventDefault());viewport.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(10,Math.min(40,distance+e.deltaY*.015));cameraUpdate();},{passive:false});
 let cameraAnimation=0;
 function cameraPreset(view){cancelAnimationFrame(cameraAnimation);const start={yaw,pitch,distance,target:{...target}},end={yaw:view==='roof'?.02:.64,pitch:view==='roof'?1.43:.63,distance:view==='roof'?17:25.5,target:{x:0,y:view==='roof'?state.floors*2.8:state.floors*.85,z:0}};const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;const duration=reduced?0:550;let began;function frame(now){if(began===undefined)began=now;const t=duration?Math.min(1,(now-began)/duration):1,e=1-Math.pow(1-t,3);yaw=start.yaw+(end.yaw-start.yaw)*e;pitch=start.pitch+(end.pitch-start.pitch)*e;distance=start.distance+(end.distance-start.distance)*e;for(const key of ['x','y','z'])target[key]=start.target[key]+(end.target[key]-start.target[key])*e;cameraUpdate();if(t<1)cameraAnimation=requestAnimationFrame(frame);}cameraAnimation=requestAnimationFrame(frame);} $('reset').onclick=()=>cameraPreset('house');$('view-house').onclick=()=>cameraPreset('house');$('view-roof').onclick=()=>cameraPreset('roof');$('zoom-in').onclick=()=>{distance=Math.max(10,distance-2);cameraUpdate();};$('zoom-out').onclick=()=>{distance=Math.min(40,distance+2);cameraUpdate();};viewport.addEventListener('keydown',e=>{if(e.target!==viewport)return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.1;if(e.key==='ArrowRight')yaw+=.1;if(e.key==='ArrowUp')pitch=Math.min(1.35,pitch+.1);if(e.key==='ArrowDown')pitch=Math.max(.12,pitch-.1);if(e.key==='+')distance=Math.max(10,distance-2);if(e.key==='-')distance=Math.min(40,distance+2);cameraUpdate();});
-function drawAnalysis(r, p, n, factor, inverter, demand, light) {
-  $('curve-figure').hidden=!r;
-  $('power-bars').hidden=!r || demand===null;
-  if (!r) {
-    $('curve-note').textContent='Completa la potencia del panel y los ajustes del sistema para ver la curva.';
-    return;
-  }
-  const series=Array.from({length:49},(_,i)=>solar(p,n,daylight(420+15*i,false),factor,inverter).power);
-  const peak=Math.max(...series);
-  const ceiling=Math.max(1,Math.ceil(peak));
-  const coords=series.map((w,i)=>[i*15,114-110*w/ceiling].join(' '));
-  const line='M'+coords.join(' L');
-  $('axis-max').textContent=fmt(ceiling)+' W';
-  $('curve-area').setAttribute('d',line+' L720 114 H0 Z');
-  $('curve-line').setAttribute('d',line);
-  const marker=$('curve-marker');
-  marker.style.display=state.time==='night'?'none':'';
-  marker.setAttribute('x1',light.minute-420);
-  marker.setAttribute('x2',light.minute-420);
-  const caption='Máximo simulado de '+fmt(peak)+' W entre las 07:00 y las 19:00.';
-  $('curve-summary').textContent=caption;
-  $('curve-note').textContent=(state.time==='night'?'Ahora es de noche. La curva muestra el escenario diurno. ':$('hour-readout').textContent+' · '+fmt(r.power)+' W disponibles. ')+caption;
-  if(demand===null) return;
-  for(const [id,value] of [['solar',r.power],['load',demand]]) {
-    const bar=$('bar-'+id);
-    bar.max=Math.max(1,r.power,demand);
-    bar.value=value;
-    $(bar.id+'-text').textContent=fmt(value)+' W';
-  }
-}
 function update(){const index=Number($('panel').value),m=catalog[index],n=number('quantity',1,24,true),inv=number('inverter',1,100000),f=number('factor',1,100);$('base-input').hidden=index!==0;const p=index===0?number('base-watts',.1,1000):m.p;const light=daylight();const r=p!==null&&n!==null&&inv!==null&&f!==null?solar(p,n,light,f/100,inv):null;
 $('specs').textContent=m.p?`${m.p} Wp · Vmp ${m.v} V · Imp ${fmt(m.i)} mA. Referencia de catálogo; modelo descatalogado.`:'Panel base · identidad y potencia nominal pendientes.';
 $('fit').textContent=m.p&&n?`Área neta de módulos: ${fmt(n*m.w*m.h)} m². ${n*m.w*m.h>48*.7?'Supera el 70% de la azotea representada.':'Distribución visual ilustrativa; requiere revisión de separaciones.'}`:'Dimensiones del panel base pendientes. La escala visual es ilustrativa.';

@@ -274,5 +274,5 @@ const arquitectura = (() => {
     block(face, 0, -.033, 0, .996, .012, 1.27, 0xd8d6c9);
     return {mount, face};
   }
-  return {house, landscape, panel};
+  return {house, landscape, panel, block, glazing};
 })();
