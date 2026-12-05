@@ -1,0 +1,47 @@
+.pv-catalog,.pv-detail {width:min(1160px,calc(100% - 48px));margin-inline:auto}
+.pv-catalog {padding:clamp(38px,6vw,84px) 0 12px;border-top:1px solid #344b67;scroll-margin-top:16px}
+.pv-catalog h2,.pv-detail h1,.pv-detail h2 {letter-spacing:-.04em;line-height:1.1;margin:0}
+.pv-catalog h2 {font-size:clamp(2.1rem,4vw,3.4rem);color:#fff}
+.pv-catalog>p {margin:12px 0 28px;color:#c3d0df;font-size:1.08rem}
+.pv-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.pv-card {display:flex;flex-direction:column;color:#10233f;background:#fff;text-decoration:none;border:1px solid #c8d4df;border-radius:8px;overflow:hidden}
+.pv-card:hover,.pv-card:focus-visible {outline:3px solid #ffbd36;outline-offset:2px}
+.pv-photo,.pv-gallery figure,.pv-thumbs button {background:#edf1f4}
+.pv-photo {aspect-ratio:1.45;overflow:hidden;padding:10px}
+.pv-photo img,.pv-gallery figure img,.pv-thumbs img {display:block;object-fit:contain;width:100%;height:100%;mix-blend-mode:multiply}
+.pv-caption {padding:16px 18px;flex:1;display:flex;flex-direction:column;align-items:flex-start}
+.pv-caption>small,.pv-type {color:#345e55;font-size:.8rem;font-weight:700}
+.pv-caption h3 {font-size:1.16rem;line-height:1.23;margin:5px 0 18px;color:#10233f}
+.pv-caption strong {font-size:1.45rem;margin-top:auto;line-height:1.25}
+.pv-caption strong small,.pv-price small {font-size:.75rem;font-weight:600}
+.pv-see {display:flex;justify-content:space-between;align-self:stretch;border-top:1px solid #dce2e9;margin-top:15px;padding-top:10px;color:#214b73;font-size:.9rem;font-weight:650}
+.pv-page {margin:0}
+.pv-page * {box-sizing:border-box}
+.pv-back {display:inline-block;color:#d9e7f0;font-weight:600;margin:22px 0}
+.pv-layout {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);overflow:hidden;border-radius:8px;background:white;color:#10233f}
+.pv-gallery {padding:clamp(16px,3vw,34px);background:#edf1f4;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.pv-gallery figure {margin:0;width:100%;aspect-ratio:1.25}
+.pv-thumbs {display:flex;gap:8px;justify-content:center}
+.pv-thumbs button {border:1px solid #aebac8;border-radius:4px;width:72px;height:56px;padding:3px;cursor:pointer}
+.pv-thumbs button[aria-pressed=true] {border:2px solid #12694b;background:#fff}
+.pv-offer {padding:clamp(20px,3vw,42px)}
+.pv-detail h1 {font-size:clamp(2rem,4vw,3.4rem);margin:8px 0 16px}
+.pv-offer>p {color:#40546a}
+.pv-buy {border-top:1px solid #d4dfe5;padding-top:18px}
+.pv-price {font-weight:750;letter-spacing:-.04em;font-size:2.5rem;line-height:1.1;margin:5px 0 18px}
+.pv-price small {letter-spacing:.02em}
+.pv-quantity,.pv-sub {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;font-size:.95rem}
+.pv-quantity input {width:75px;padding:9px;border:1px solid #9dadbc;border-radius:4px;font-size:1rem}
+.pv-sub output {font-weight:700}
+.pv-action {display:flex;justify-content:space-between;width:100%;padding:14px 16px;border:0;border-radius:4px;color:#071b3b;background:#ffb51b;font-size:1rem;font-weight:750;cursor:pointer}
+.pv-fine,.pv-specs p {font-size:.85rem;color:#526477}
+.pv-specs {background:#fff;color:#10233f;padding:clamp(18px,4vw,44px);margin:20px 0;border-radius:8px}
+.pv-specs h2 {font-size:clamp(1.5rem,3vw,2rem);margin-bottom:20px}
+.pv-specs table {border-collapse:collapse;width:100%;font-size:.95rem}
+.pv-specs th,.pv-specs td {text-align:left;padding:10px 14px;vertical-align:top;border-bottom:1px solid #e0e6eb}
+.pv-specs th {width:45%;font-weight:650}
+.pv-specs tr:nth-child(odd) {background:#f2f5f7}
+.pv-specs a {color:#125b49}
+@media(max-width:900px){.pv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.pv-layout{grid-template-columns:1fr}.pv-gallery figure{aspect-ratio:1.6}.pv-catalog,.pv-detail{width:calc(100% - 28px)}.pv-grid{gap:10px}.pv-caption{padding:12px}.pv-caption h3{font-size:1rem}.pv-caption strong{font-size:1.15rem}.pv-specs th,.pv-specs td{padding:8px}.pv-specs td{overflow-wrap:anywhere}}
+.pv-photo img {transform:scale(1.18)}
