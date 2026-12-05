@@ -1,5 +1,26 @@
 'use strict';
-const solarCatalog=[{p:null,v:null,i:null,w:1,h:1.6},{p:20,v:18.5,i:1090,w:.350,h:.440},{p:115,v:19,i:6040,w:.668,h:1.030},{p:360,v:38.4,i:9380,w:1.002,h:1.980},{p:550,v:41.96,i:13110,w:1.134,h:2.278}];
+const solarCatalog=[
+  {name:'Mi panel experimental',p:null,w:1,h:1.6},
+  {name:'EcoFlow · Kit rígido 2 × 100 W',slug:'kit-100',p:100,v:17.1,i:5900,voc:20.3,isc:6.3,w:.586,h:.98,price:3599,pack:2,beta:.0033},
+  {name:'EcoFlow · Rígido de 175 W',slug:'rigido-175',p:175,v:22.3,i:7850,voc:25.5,isc:8.3,w:.762,h:1.176,price:4499},
+  {name:'EcoFlow · Bifacial de 220 W',slug:'bifacial-220',p:220,v:18.4,i:11900,voc:21.5,isc:12.4,w:.615,h:2.155,price:9699},
+  {name:'EcoFlow · Portátil de 400 W',slug:'portatil-400',p:400,v:41,i:9800,voc:48,isc:11,w:1.058,h:2.365,price:16999},
+  {name:'Caso del aula · JA Solar 550 W',p:550,v:41.96,i:13110,voc:49.9,isc:14,w:1.134,h:2.278,price:2494,beta:.00275}
+];
+function setupPanelMenu(school){
+  const menu=document.getElementById('panel'),requested=new URLSearchParams(location.search).get('panel');
+  const models=solarCatalog.filter(m=>school||m.p!==550);
+  menu.replaceChildren(...models.map((m,i)=>new Option(m.name,i)));
+  const index=models.findIndex(m=>m.slug && m.slug===requested);
+  menu.value=index>=0?index:school?5:4;
+  function showProduct(){
+    const m=models[Number(menu.value)],link=document.getElementById('panel-product');
+    link.hidden=!m.slug;
+    if(m.slug)link.href='panel-'+m.slug+'.html';
+    document.getElementById('panel-unit').textContent=m.pack?'La cantidad cuenta paneles individuales de 100 W. Cada kit incluye dos.':m.p===220?'Se simula la potencia frontal de 220 W.':'';
+  }
+  menu.addEventListener('input',showProduct);showProduct();
+}
 function solarStudio($,state,fmt,transmission=()=>1){
 const radians = Math.PI / 180;
 function daylight(minute=Number($('solar-hour').value), night=state.time==='night') {

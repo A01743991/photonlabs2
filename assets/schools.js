@@ -1,4 +1,5 @@
 'use strict';
+setupPanelMenu(true);
 (() => {
   const el=id=>document.getElementById(id);
   const devices=[['Luminarias de plafón',12,36],['Proyector',1,250],['Computadoras portátiles',12,65],['Climatización de casete',1,1600]];
@@ -34,13 +35,13 @@
     const rate=read('rate'), extras=read('extras'), wp=panelWatts();
     const production=count*wp/1000*hsp*(read('factor')/100);
     const panelTarget=Math.ceil(daily/(wp/1000*hsp*(read('factor')/100)));
-    const commercial=selected().p===550;
+    const panel=selected(),commercial=Boolean(panel.price);
     const branches=count/series;
     const even=Number.isInteger(branches);
     const validArray=Number.isFinite(count+series+hsp+daily+production+panelTarget);
-    const vmp=series*41.96, voc=series*49.90;
-    const coldVoc=voc*(1+.00275*25); // Example minimum cell temperature of 0 °C.
-    const imp=branches*13.11, isc=branches*14;
+    const vmp=series*panel.v, voc=series*panel.voc;
+    const coldVoc=voc*(1+(panel.beta??.0035)*25); // Example minimum cell temperature of 0 °C.
+    const imp=branches*panel.i/1000, isc=branches*panel.isc;
     const faults=[];
     if(!even) faults.push('Reparte todos los paneles en ramas de igual longitud.');
     if(even && commercial){
@@ -50,8 +51,8 @@
       if(count*wp>4000) faults.push('La entrada supera 4 kWp.');
     }
     const arrangement=even && commercial
-      ? series+' en serie × '+branches+' ramas en paralelo. '+formatValue(vmp)+' Vmp, '+formatValue(imp)+' A, '+formatValue(voc)+' Voc ('+formatValue(coldVoc)+' V a 0 °C) y '+formatValue(isc)+' A de cortocircuito.'
-      : 'Para verificar voltajes y corrientes, selecciona el JA Solar de 550 W y usa ramas iguales.';
+      ? series+' en serie × '+branches+' ramas en paralelo. '+formatValue(vmp)+' Vmp, '+formatValue(imp)+' A, '+formatValue(voc)+' Voc ('+formatValue(coldVoc)+' V a 0 °C) y '+formatValue(isc)+' A de cortocircuito.'+(panel.beta?'':' Corrección térmica ilustrativa de −0.35 %/°C. Confirma el coeficiente de placa.')
+      : 'Para verificar voltajes y corrientes, selecciona un panel con ficha y usa ramas iguales.';
     el('array-report').textContent=validArray
       ? 'Objetivo diario: '+formatValue(daily)+' kWh. Se requieren al menos '+panelTarget+' paneles por energía con '+hsp+' HSP y '+(100-read('factor'))+' % de pérdidas. Tu azotea tiene '+count+' ('+formatValue(count*wp/1000)+' kWp), con '+formatValue(production)+' kWh/día teóricos. '+arrangement
       : 'Revisa el horario, las horas solares y la cantidad de paneles.';
@@ -65,11 +66,12 @@
     el('storage').textContent=validBank
       ? 'Para '+formatValue(essential)+' W durante '+formatValue(targetHours)+' h: 1 en serie × '+modules+' baterías en paralelo, 48 V y '+modules*100+' Ah. Capacidad nominal '+formatValue(modules*4.8)+' kWh; disponible en CA '+formatValue(modules*4.56*.9)+' kWh. Autonomía aproximada '+formatValue(modules*4560*.9/essential)+' h desde carga completa, sin aporte solar. Se suponen 90 % de eficiencia y al menos 200 Ah según el manual del inversor.'
       : 'Revisa los datos del respaldo. Este escenario admite hasta 16 módulos en paralelo.';
-    const investment=count*2494+13250+modules*37202+extras;
+    const panelCost=Math.ceil(count/(panel.pack||1))*panel.price;
+    const investment=panelCost+13250+modules*37202+extras;
     const avoided=Math.min(daily,production*fraction)*days;
     const saving=avoided*rate;
     el('finance').textContent=compatible && validBank && Number.isFinite(investment+saving)
-      ? 'Inversión inicial '+money(investment)+' (paneles '+money(count*2494)+', inversor '+money(13250)+', baterías '+money(modules*37202)+' e instalación '+money(extras)+'). Energía de red evitada: '+formatValue(avoided)+' kWh/año. Ahorro: '+money(saving)+'/año. '+(saving>0?'Recuperación simple: '+formatValue(investment/saving,1)+' años.':'Sin recuperación con ahorro cero.')+' Supone uso escalonado dentro del límite, sin pago por excedentes, cargos fijos, mantenimiento ni reposiciones.'
+      ? 'Inversión inicial '+money(investment)+' (paneles '+money(panelCost)+', inversor '+money(13250)+', baterías '+money(modules*37202)+' e instalación '+money(extras)+'). Energía de red evitada: '+formatValue(avoided)+' kWh/año. Ahorro: '+money(saving)+'/año. '+(saving>0?'Recuperación simple: '+formatValue(investment/saving,1)+' años.':'Sin recuperación con ahorro cero.')+' Supone uso escalonado dentro del límite, sin pago por excedentes, cargos fijos, mantenimiento ni reposiciones.'
       : 'Para cotizar, usa un arreglo comercial válido y completa los datos de respaldo, calendario, tarifa e instalación.';
   }
   function updateDaily(){
@@ -121,7 +123,7 @@
     el('generated').textContent=watts(result?.power);el('load').textContent=watts(demand);
     el('net').textContent=watts(result?result.power-demand:NaN);
     el('base-input').hidden=!!m.p;
-    el('specs').textContent=m.p?m.p+' Wp · '+m.v+' Vmp · '+formatValue(m.i)+' mA. '+(m.p===550?'JA Solar JAM72S30-550/MR. Ficha y precio en el estudio de abajo.':'Referencia de catálogo.'):'Introduce la potencia nominal de la etiqueta de tu panel experimental.';
+    el('specs').textContent=m.p?m.p+' Wp · '+m.v+' Vmp · '+formatValue(m.i)+' mA. '+(m.p===550?'JA Solar JAM72S30-550/MR. Ficha y precio en el estudio de abajo.':m.name):'Introduce la potencia nominal de la etiqueta de tu panel experimental.';
     el('fit').textContent=m.p && Number.isFinite(n)?formatValue(n*m.w*m.h)+' m² de módulos · '+(n*m.w*m.h>63?'Supera los 63 m² de referencia.':'Dentro de los 63 m² de referencia.')+' Azotea de 90 m² con 30 % reservado. Montaje ilustrativo.':'Dimensiones o cantidad pendientes.';
     el('module-reading').textContent=result&&m.v?m.v+' Vmp por módulo · '+formatValue(result.dc/n/m.v*1000)+' mA equivalentes en este escenario.':'Selecciona un panel con ficha para ver sus valores.';
     el('tilt-controls').hidden=state.orientation!=='fixed';el('tilt-value').textContent=read('tilt')+'°';
