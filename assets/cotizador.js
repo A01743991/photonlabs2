@@ -2,6 +2,11 @@
 (() => {
   const el = id => document.getElementById(id);
   const format = n => new Intl.NumberFormat('es-MX', {maximumFractionDigits:1}).format(n);
+  const receiptGuide = el('guia-recibo');
+  if (location.hash === '#guia-recibo') receiptGuide.open = true;
+  receiptGuide.addEventListener('toggle', () => {
+    if (!receiptGuide.open) receiptGuide.querySelector('video').pause();
+  });
   let step = 0, example = false;
   const number = (id, min, max, integer = false) => {
     const field = el(id), value = Number(field.value);
@@ -19,6 +24,7 @@
     return {days, kwh, coverage, goal, watts, target, low, high, tariff:el('tariff').value, roof:el('roof').value, city:el('city').value.trim(), ownership:el('ownership').value};
   }
   function showStep(next) {
+    if (next !== 0) receiptGuide.querySelector('video').pause();
     step = next;
     document.querySelectorAll('[data-step]').forEach(section => {section.hidden = Number(section.dataset.step) !== step;});
     document.querySelectorAll('.steps li').forEach((item, i) => {if (i === step) item.setAttribute('aria-current','step'); else item.removeAttribute('aria-current');});

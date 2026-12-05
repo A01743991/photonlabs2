@@ -6,3 +6,5 @@
 .quote-photo figcaption{position:absolute;bottom:7px;right:12px;font-size:10px}
 .quote-photo a{color:white;background:#071b3bad;border-radius:3px;padding:2px 5px}
 @media(max-width:760px){.quote-photo img{height:150px;object-position:center 43%}.hero{padding-top:24px}.hero .lead{margin-bottom:16px}}
+
+.receipt-guide { display: block; width: 100%; height: auto; margin-block: 1rem; background: #0b223d; border-radius: 6px; }
