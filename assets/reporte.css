@@ -1,0 +1,18 @@
+#reporte-photon{display:none}
+@media print{
+ @page{size:letter;margin:16mm}
+ body:has(#reporte-photon)>:not(#reporte-photon){display:none!important}
+ body.ambiente:has(#reporte-photon){margin:0!important;background:white!important;color:#10233f!important}
+ #reporte-photon{display:block!important;font:10.5pt/1.4 Arial,sans-serif;color:#10233f;print-color-adjust:exact}
+ #reporte-photon header{position:static;display:flex;width:auto;height:auto;align-items:center;gap:12pt;border-bottom:2pt solid #173654;padding:0 0 5pt}
+ #reporte-photon header img{width:44pt;height:32pt;object-fit:contain}
+ #reporte-photon header small{margin-left:auto}
+ #reporte-photon h1{color:#10233f;font: bold 22pt Arial;margin:14pt 0 4pt}
+ #reporte-photon h2{color:#126849;font:bold 13pt Arial;margin:14pt 0 5pt;break-after:avoid}
+ #reporte-photon p{white-space:pre-line;color:#243b51;margin:4pt 0}
+ #reporte-photon table{border-collapse:collapse;width:100%;font-size:10pt}
+ #reporte-photon :is(th,td){padding:5pt;text-align:left;border-bottom:.6pt solid #b7c7d4}
+ #reporte-photon th{background:#e5edf2}#reporte-photon tr{break-inside:avoid}
+ #reporte-photon a{color:#174f6b}
+ #reporte-photon .report-page{break-before:page}
+}

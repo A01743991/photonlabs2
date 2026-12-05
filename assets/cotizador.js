@@ -28,7 +28,32 @@
     el('step-title-' + step).focus({preventScroll:true});
     el('planner-title').closest('.planner').scrollIntoView({behavior:'smooth',block:'start'});
   }
+  const models=solarCatalog.filter(m=>m.price);
+  const selector=el('quote-model');
+  selector.add(new Option('Potencia personalizada · sin precio',''));
+  models.forEach((m,i)=>selector.add(new Option(m.name,i)));
+  selector.value=String(models.findIndex(m=>m.p===550));
+  function quoteCost(d){
+    const model=selector.value===''?null:models[Number(selector.value)];
+    if(!model||!d.watts||!d.days||!d.target||d.roof==='heavy')return 'Para estimar el subtotal de paneles, selecciona un modelo y completa un consumo positivo y una azotea evaluable.';
+    const packs=Math.ceil(Math.ceil(d.high*1000/d.watts)/(model.pack||1));
+    const total=packs*model.price;
+    return model.name+' · '+packs+' '+(model.pack?'kits de dos paneles':'módulos')+' × $'+format(model.price)+' MXN = $'+format(total)+' MXN. Presupuesto de módulos con 4 horas solares pico y 80 % de entrega. Inversor, baterías, instalación y envío se cotizan por separado.';
+  }
+  selector.onchange=()=>{if(selector.value!=='')el('module-watts').value=models[Number(selector.value)].p;render();};
+  el('module-watts').addEventListener('input',()=>{selector.value='';});
+  function quoteReport(){
+    render();
+    prepararReporte('Propuesta solar preliminar',[
+      {title:'Proyecto y consumo',text:summary().split('Solicito desglose')[0].trim()},
+      {title:'Presupuesto de módulos',text:quoteCost(data())},
+      {title:'Condiciones de la propuesta',text:'Precios de referencia del catálogo consultado el 4 de diciembre de 2026. Confirmar el sitio, compatibilidad eléctrica, disponibilidad y precio final al contratar.'}
+    ]);
+  }
+  el('quote-pdf').onclick=()=>{quoteReport();window.print();};
+  window.addEventListener('beforeprint',()=>{if(step===2)quoteReport();else document.getElementById('reporte-photon')?.remove();});
   function render() {
+    el('quote-cost').textContent=quoteCost(data());
     const d = data(), available = d.kwh !== null && d.days !== null;
     el('energy-result').hidden = !available;
     el('no-data-result').hidden = available;
@@ -104,7 +129,7 @@
   function summary() {
     const d = data();
     const labels = {saving:'Reducir recibo',backup:'Respaldo en apagones',help:'Recibir orientación'};
-    return ['PHOTON LABS · Solicitud preliminar',example ? 'DATOS DE EJEMPLO: sustituir por el recibo real antes de cotizar.' : 'Datos indicados por el visitante.',`Proyecto: ${el('project-type').value}`,`Ciudad y estado: ${d.city || 'Pendiente'}`,`Objetivo: ${labels[d.goal]}`,`Consumo: ${d.kwh === null ? 'Pendiente' : `${d.kwh} kWh en ${d.days} días`}`,`Tarifa CFE: ${d.tariff === 'unknown' ? 'Pendiente' : d.tariff === 'business' ? 'Comercial / otra' : d.tariff}`,...(d.kwh !== null ? [`Meta de energía solar: ${d.coverage * 100}% (${format(d.target)} kWh del periodo). No equivale al ahorro en pesos.`,el('size-result').textContent,el('size-explanation').textContent,'Supuestos: 4–6 horas sol pico y factor global 80%. Sin datos de radiación local; no es un diseño de instalación.'] : []),`Sombras: ${el('roof').selectedOptions[0].textContent}`,`Uso de azotea: ${el('ownership').selectedOptions[0].textContent}`,'',...Array.from(el('personal-advice').children,p=>p.textContent),'','Solicito desglose de equipos, generación anual y supuestos, instalación, protecciones, interconexión, garantías, impuestos y precio total.','Precio y ahorro en pesos: pendientes de evaluación.'].join('\n');
+    return ['PHOTON LABS · Solicitud preliminar',example ? 'DATOS DE EJEMPLO: sustituir por el recibo real antes de cotizar.' : 'Datos indicados por el visitante.',`Proyecto: ${el('project-type').value}`,`Ciudad y estado: ${d.city || 'Pendiente'}`,`Objetivo: ${labels[d.goal]}`,`Consumo: ${d.kwh === null ? 'Pendiente' : `${d.kwh} kWh en ${d.days} días`}`,`Tarifa CFE: ${d.tariff === 'unknown' ? 'Pendiente' : d.tariff === 'business' ? 'Comercial / otra' : d.tariff}`,...(d.kwh !== null ? [`Meta de energía solar: ${d.coverage * 100}% (${format(d.target)} kWh del periodo). No equivale al ahorro en pesos.`,el('size-result').textContent,el('size-explanation').textContent,'Supuestos: 4–6 horas sol pico y factor global 80%. Sin datos de radiación local; no es un diseño de instalación.'] : []),`Sombras: ${el('roof').selectedOptions[0].textContent}`,`Uso de azotea: ${el('ownership').selectedOptions[0].textContent}`,'',...Array.from(el('personal-advice').children,p=>p.textContent),'','Solicito desglose de equipos, generación anual y supuestos, instalación, protecciones, interconexión, garantías, impuestos y precio total.',quoteCost(d),'Ahorro en pesos pendiente de evaluación.'].join('\n');
   }
   el('download-summary').addEventListener('click', () => {const url = URL.createObjectURL(new Blob([summary()],{type:'text/plain;charset=utf-8'})); const a = document.createElement('a'); a.href = url; a.download = 'Photon-Labs-mi-proyecto-solar.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000);});
   el('contact-form').addEventListener('submit', event => {
