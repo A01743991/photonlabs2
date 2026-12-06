@@ -27,13 +27,13 @@
             <div class="fields"><div class="field"><label for="period">¿Qué periodo cubre?</label><select id="period"><option value="60">Bimestral · aproximadamente 60 días</option><option value="30">Mensual · aproximadamente 30 días</option><option value="custom">Otro número de días</option></select></div><div class="field" id="custom-days-field" hidden><label for="days">Días facturados</label><input id="days" type="number" min="1" max="366" step="1" value="60"></div><div class="field"><label for="tariff">Tarifa que aparece en tu recibo</label><select id="tariff"><option value="unknown">No la encuentro / no sé</option><option>1</option><option>1A</option><option>1B</option><option>1C</option><option>1D</option><option>1E</option><option>1F</option><option>DAC</option><option value="business">Comercial / otra</option></select></div></div>
             <details class="help" id="guia-recibo">
               <summary>¿Dónde encuentro esta información?</summary>
-              <p>Sigue el recorrido en computadora, desde los kWh de tu recibo de CFE hasta la propuesta en PDF.</p>
-              <video class="receipt-guide" controls playsinline preload="none" poster="assets/guia-recibo.webp?v=escritorio2" width="1280" height="720" aria-label="Videotutorial para llenar el cotizador con tu recibo de CFE">
-                <source src="assets/guia-recibo.mp4?v=escritorio2" type="video/mp4">
-                <track kind="captions" src="assets/guia-recibo.vtt" srclang="es" label="Español">
-                <a href="assets/guia-recibo.mp4?v=escritorio2">Abrir el tutorial en video</a>
+              <p>Sigue el puntero en la computadora. El círculo rojo te indica dónde encontrar cada dato en el recibo de la derecha.</p>
+              <video class="receipt-guide" controls playsinline preload="none" poster="assets/guia-recibo.webp?v=recibo-completo" width="1920" height="1080" aria-label="Videotutorial para llenar el cotizador con tu recibo de CFE">
+                <source src="assets/guia-recibo.mp4?v=recibo-completo" type="video/mp4">
+                <track kind="captions" src="assets/guia-recibo.vtt?v=recibo-completo" srclang="es" label="Español">
+                <a href="assets/guia-recibo.mp4?v=recibo-completo">Abrir el tutorial en video</a>
               </video>
-              <div class="receipt"><div><strong>Los tres datos del ejemplo</strong><span>Usa los valores de tu propio recibo al cotizar.</span></div><p>Energía (kWh), columna «Total periodo» <b>713 kWh</b></p><p>Periodo facturado del 14 de marzo al 16 de mayo <b>63 días</b></p><p>Tarifa que aparece junto a los datos del servicio <b>1B</b></p></div>
+              <div class="receipt"><div><strong>Los tres datos del ejemplo</strong><span>Usa los valores de tu propio recibo al cotizar.</span></div><p>Energía del periodo (150 + 130 + 13) <b>293 kWh</b></p><p>Periodo facturado del 31 de agosto al 31 de octubre <b>61 días</b></p><p>Tarifa 01 en el recibo <b>Selecciona 1</b></p></div>
             </details>
             <label class="check"><input id="no-bill" type="checkbox">No tengo mi recibo. Quiero orientación de todos modos.</label>
             <div class="example-row"><button type="button" id="use-example" class="text-button">Probar con un ejemplo</button><span id="example-label" class="tag" hidden>Ejemplo: 600 kWh en 60 días</span></div>
