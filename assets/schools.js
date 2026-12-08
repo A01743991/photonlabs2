@@ -112,7 +112,7 @@ setupPanelMenu(true);
     if(selected().slug)catalogLinks.unshift(el('panel-product'));
     const nombre=el('report-name').value.trim(), matricula=el('report-id').value.trim();
     const responsable=[nombre,matricula].filter(Boolean).join(' · ');
-    prepararReporte('Cotización solar del aula',[
+    return prepararReporte('Cotización solar del aula',[
       {title:'Resumen ejecutivo',text:study.eligible
         ? 'Se propone un sistema para abastecer parte del consumo del aula y dar respaldo a las cargas esenciales: '+read('modules')+' paneles, un inversor Growatt y '+study.modules+' baterías Pylontech. En este escenario se estima evitar '+shown(study.avoided,' kWh de red al año')+' con una inversión de '+money(study.investment)+'.'
         : 'El caso necesita ajustes antes de emitir una propuesta económica. Consulta las observaciones del arreglo, del respaldo y del presupuesto.'},
@@ -139,7 +139,7 @@ setupPanelMenu(true);
     ],responsable);
   }
   window.addEventListener('beforeprint',schoolReport);
-  el('print-study').onclick=()=>imprimirReporte(schoolReport);
+  activarDescargaReporte(el('print-study'),schoolReport,'Photon-Labs-Aula.pdf');
   const {daylight,panelNormal,solar,drawAnalysis}=solarStudio(el,state,formatValue,()=>Number(el('light').value));
   const view=el('room');
   let model=null, mode='cut', placing=false;

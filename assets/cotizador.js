@@ -50,13 +50,13 @@
   el('module-watts').addEventListener('input',()=>{selector.value='';});
   function quoteReport(){
     render();
-    prepararReporte('Propuesta solar preliminar',[
+    return prepararReporte('Propuesta solar preliminar',[
       {title:'Proyecto y consumo',text:summary().split('Solicito desglose')[0].trim()},
       {title:'Presupuesto de módulos',text:quoteCost(data())},
       {title:'Condiciones de la propuesta',text:'Precios de referencia del catálogo consultado el 4 de diciembre de 2026. Confirmar el sitio, compatibilidad eléctrica, disponibilidad y precio final al contratar.'}
     ]);
   }
-  el('quote-pdf').onclick=()=>imprimirReporte(quoteReport);
+  activarDescargaReporte(el('quote-pdf'),quoteReport,'Photon-Labs-Propuesta.pdf');
   window.addEventListener('beforeprint',()=>{if(step===2)quoteReport();else document.getElementById('reporte-photon')?.remove();});
   function render() {
     el('quote-cost').textContent=quoteCost(data());

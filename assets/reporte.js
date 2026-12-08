@@ -3,11 +3,6 @@
 const logoReporte = new Image();
 logoReporte.src = 'assets/photon-logo.webp';
 logoReporte.alt = 'Photon Labs';
-async function imprimirReporte(preparar) {
-  await Promise.all([logoReporte.decode().catch(() => {}), document.fonts.ready]);
-  preparar();
-  window.print();
-}
 function prepararReporte(titulo, secciones, responsable) {
   let report=document.getElementById('reporte-photon');
   if(!report){report=document.createElement('article');report.id='reporte-photon';document.body.append(report);}
@@ -64,4 +59,5 @@ function prepararReporte(titulo, secciones, responsable) {
     }
     report.append(section);
   }
+  return {titulo,secciones,responsable};
 }

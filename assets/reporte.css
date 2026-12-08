@@ -24,3 +24,5 @@
  #reporte-photon .report-bar b{text-align:right}
  #reporte-photon .report-page{break-before:page}
 }
+
+.report-open{margin-inline:.75rem;font-weight:700;text-decoration:underline}
