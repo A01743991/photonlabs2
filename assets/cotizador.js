@@ -56,7 +56,7 @@
       {title:'Condiciones de la propuesta',text:'Precios de referencia del catálogo consultado el 4 de diciembre de 2026. Confirmar el sitio, compatibilidad eléctrica, disponibilidad y precio final al contratar.'}
     ]);
   }
-  el('quote-pdf').onclick=()=>{quoteReport();window.print();};
+  el('quote-pdf').onclick=()=>imprimirReporte(quoteReport);
   window.addEventListener('beforeprint',()=>{if(step===2)quoteReport();else document.getElementById('reporte-photon')?.remove();});
   function render() {
     el('quote-cost').textContent=quoteCost(data());

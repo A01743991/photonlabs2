@@ -46,16 +46,17 @@ setupPanelMenu(true);
     const faults=[];
     if(!even) faults.push('Reparte todos los paneles en ramas de igual longitud.');
     if(even && commercial){
+      if(branches!==1) faults.push('La ficha del Growatt indica una sola rama para su entrada FV.');
       if(vmp<150 || vmp>250) faults.push('Vmp fuera de la ventana de 150–250 V.');
       if(coldVoc>=250) faults.push('Voc estimado a 0 °C alcanza o supera 250 V.');
       if(imp>18 || isc>18) faults.push('La corriente del arreglo excede el criterio conservador de 18 A.');
       if(count*wp>4000) faults.push('La entrada supera 4 kWp.');
     }
     const arrangement=even && commercial
-      ? series+' en serie × '+branches+' ramas en paralelo. '+formatValue(vmp)+' Vmp, '+formatValue(imp)+' A, '+formatValue(voc)+' Voc ('+formatValue(coldVoc)+' V a 0 °C) y '+formatValue(isc)+' A de cortocircuito.'+(panel.beta?'':' Corrección térmica ilustrativa de −0.35 %/°C. Confirma el coeficiente de placa.')
+      ? series+' paneles en serie por rama · '+branches+(branches===1?' rama. ':' ramas en paralelo. ')+formatValue(vmp)+' Vmp, '+formatValue(imp)+' A, '+formatValue(voc)+' Voc ('+formatValue(coldVoc)+' V a 0 °C) y '+formatValue(isc)+' A de cortocircuito.'+(panel.beta?'':' Corrección térmica ilustrativa de −0.35 %/°C. Confirma el coeficiente de placa.')
       : 'Para verificar voltajes y corrientes, selecciona un panel con ficha y usa ramas iguales.';
     el('array-report').textContent=validArray
-      ? 'Objetivo diario: '+formatValue(daily)+' kWh. Se requieren al menos '+panelTarget+' paneles por energía con '+hsp+' HSP y '+(100-read('factor'))+' % de pérdidas. Tu azotea tiene '+count+' ('+formatValue(count*wp/1000)+' kWp), con '+formatValue(production)+' kWh/día teóricos. '+(Number.isFinite(fraction)?'Con el aprovechamiento indicado quedan '+formatValue(production*fraction)+' kWh/día para una demanda de '+formatValue(daily)+' kWh/día. ':'')+arrangement
+      ? 'Objetivo diario: '+formatValue(daily)+' kWh. El mínimo teórico antes de ajustar por aprovechamiento es de '+panelTarget+' paneles con '+hsp+' HSP y '+(100-read('factor'))+' % de pérdidas. Tu azotea tiene '+count+' ('+formatValue(count*wp/1000)+' kWp), con '+formatValue(production)+' kWh/día teóricos. '+(Number.isFinite(fraction)?'Con el aprovechamiento indicado quedan '+formatValue(production*fraction)+' kWh/día para una demanda de '+formatValue(daily)+' kWh/día. ':'')+arrangement
       : 'Revisa el horario, las horas solares y la cantidad de paneles.';
     const compatible=validArray && commercial && !faults.length;
     el('electrical').classList.toggle('attention',!compatible || peak>3000);
@@ -77,11 +78,15 @@ setupPanelMenu(true);
       ['Instalación, protecciones y accesorios','1 lote',money(extras)],
       ['Inversión inicial','',money(investment)]
     ]:[];
+    const consumed=Number.isFinite(daily+days)?daily*days:NaN;
     const avoided=Math.min(daily,production*fraction)*days;
     const saving=avoided*rate;
-    el('finance').textContent=compatible && validBank && Number.isFinite(investment+saving)
+    const eligible=compatible && validBank && peak<=3000 && Number.isFinite(investment+saving);
+    el('finance').textContent=eligible
       ? 'Inversión inicial '+money(investment)+' (paneles '+money(panelCost)+', inversor '+money(13250)+', baterías '+money(modules*37202)+' e instalación '+money(extras)+'). Energía de red evitada: '+formatValue(avoided)+' kWh/año. Ahorro: '+money(saving)+'/año. '+(saving>0?'Recuperación simple: '+formatValue(investment/saving,1)+' años.':'Sin recuperación con ahorro cero.')+' Supone uso escalonado dentro del límite, sin pago por excedentes, cargos fijos, mantenimiento ni reposiciones.'
-      : 'Para cotizar, usa un arreglo comercial válido y completa los datos de respaldo, calendario, tarifa e instalación.';
+      : peak>3000?'La demanda simultánea supera 3,000 W. Ajusta las cargas programadas antes de cotizar este inversor.':'Para cotizar, usa un arreglo comercial válido y completa los datos de respaldo, calendario, tarifa e instalación.';
+    if(!eligible) quoteRows=[];
+    return {daily,production,consumed,avoided,eligible,investment,modules,compatible};
   }
   function updateDaily(){
     const totals=schedule.map(({input,watts,caption},i)=>{
@@ -93,29 +98,48 @@ setupPanelMenu(true);
     const daily=totals.reduce((sum,wh)=>sum+wh,0)/1000;
     const peak=schedule.reduce((sum,device,i)=>sum+(totals[i]>0?device.watts:0),0);
     const format=new Intl.NumberFormat('es-MX',{maximumFractionDigits:3});
-    updateStudy(daily,peak);
+    const study=updateStudy(daily,peak);
     el('daily-total').textContent=Number.isFinite(daily)
       ? format.format(daily)+' kWh al día · Hasta '+format.format(peak)+' W si coinciden todos los equipos programados.'
-      : 'Escribe un tiempo de 0 a 24 horas para cada equipo.';
+      : 'Revisa la potencia de cada equipo y usa tiempos de 0 a 24 horas.';
+    return {...study,totals};
   }
   function schoolReport(){
-    updateDaily();
+    const study=updateDaily();
+    const panel=selected();
+    const shown=(value,unit)=>Number.isFinite(value)?formatValue(value,3)+unit:'Sin dato válido';
     const catalogLinks=[...el('proyecto').querySelectorAll('li a')];
     if(selected().slug)catalogLinks.unshift(el('panel-product'));
+    const nombre=el('report-name').value.trim(), matricula=el('report-id').value.trim();
+    const responsable=[nombre,matricula].filter(Boolean).join(' · ');
     prepararReporte('Cotización solar del aula',[
+      {title:'Resumen ejecutivo',text:study.eligible
+        ? 'Se propone un sistema para abastecer parte del consumo del aula y dar respaldo a las cargas esenciales: '+read('modules')+' paneles, un inversor Growatt y '+study.modules+' baterías Pylontech. En este escenario se estima evitar '+shown(study.avoided,' kWh de red al año')+' con una inversión de '+money(study.investment)+'.'
+        : 'El caso necesita ajustes antes de emitir una propuesta económica. Consulta las observaciones del arreglo, del respaldo y del presupuesto.'},
       {title:'Caso de estudio',text:'Tec de Monterrey, Campus Sinaloa. Escenario académico de 24 estudiantes con laptops compartidas. Jornada de referencia de 08:00 a 13:00. Cantidades y consumos supuestos.'},
-      {title:'Inventario y consumo programado',rows:[['Equipo','Cantidad','W por unidad','h/día','kWh/día'],...schedule.map((d,i)=>[devices[i][0],devices[i][1],formatValue(d.watts/devices[i][1]),d.input.value,formatValue(d.watts*d.input.valueAsNumber/1000,3)])],text:el('daily-total').textContent},
-      {title:'Arreglo fotovoltaico',text:selected().name+' · '+panelWatts()+' Wp por módulo. '+el('array-report').textContent},
+      {title:'Inventario y consumo programado',rows:[['Equipo','Cantidad','W por unidad','h/día','kWh/día'],...schedule.map((d,i)=>[devices[i][0],devices[i][1],shown(d.watts/devices[i][1],''),d.input.value || 'Sin dato',shown(study.totals[i]/1000,'')])],text:el('daily-total').textContent},
+      {title:'Consumo diario por equipo',chart:Number.isFinite(study.daily)?{unit:'kWh',values:study.totals.map((wh,i)=>[devices[i][0],wh/1000])}:null},
+      {title:'Sistema fotovoltaico evaluado',page:true,text:panel.name+' · '+shown(panelWatts(),' Wp por módulo')+'. '+el('array-report').textContent},
+      {title:'Especificaciones de los componentes',rows:[
+        ['Componente','Datos de referencia'],
+        [panel.name,panel.price?panelWatts()+' Wp · '+panel.v+' Vmp · '+panel.i/1000+' A Imp · '+panel.voc+' Voc · '+panel.isc+' A Isc':'Panel didáctico de potencia editable. Sin ficha comercial validada.'],
+        ['Growatt SPF 3000TL LVM-ES','3 kW continuos · 120 V CA · banco de 48 V CC · hasta 4 kWp FV · 250 V de circuito abierto máximo · una entrada de una rama.'],
+        ['Pylontech US5000','LFP · 48 V y 100 Ah por unidad · 4.8 kWh nominales y 4.56 kWh útiles por módulo.']
+      ]},
       {title:'Inversor Growatt SPF 3000TL LVM-ES',text:el('electrical').textContent},
       {title:'Banco Pylontech US5000 y respaldo',text:el('storage').textContent},
       {title:'Presupuesto y ahorro anual',page:true,text:el('finance').textContent,rows:quoteRows.length?quoteRows:null},
-      {title:'Supuestos económicos',rows:[['Concepto','Valor utilizado'],['Días de clase al año',read('days-used')],['Generación aprovechable en horario escolar',read('coincidence')+' %'],['Tarifa variable',formatValue(read('rate'))+' MXN/kWh'],['Instalación y accesorios',money(read('extras'))]]},
-      {title:'Alcance',text:'La energía diaria y la potencia instantánea se evalúan por separado. La autonomía parte de baterías cargadas. El ahorro depende del horario, la tarifa y la energía efectivamente aprovechada. Confirma arranque, tensión de las cargas, sombras, protecciones, precios y garantía antes de instalar.'},
-      {title:'Fuentes de catálogo · consulta del 4 de diciembre de 2026',links:catalogLinks}
-    ]);
+      {title:'Consumo anual y energía estimada',chart:study.eligible?{unit:'kWh/año',values:[
+        ['Consumo del aula',study.consumed],['Energía de red evitada',study.avoided],['Consumo restante de red',Math.max(0,study.consumed-study.avoided)]
+      ]}:null},
+      {title:'Supuestos económicos',rows:[['Concepto','Valor utilizado'],['Días de clase al año',shown(read('days-used'),'')],['Generación aprovechable en horario escolar',shown(read('coincidence'),' %')],['Tarifa variable',shown(read('rate'),' MXN/kWh')],['Instalación y accesorios',shown(read('extras'),' MXN')]]},
+      {title:'Supuestos y limitaciones',page:true,text:'La energía diaria y la potencia instantánea se evalúan por separado. La autonomía parte de baterías cargadas. El ahorro depende del horario, la tarifa y la energía efectivamente aprovechada. Confirma arranque, tensión de las cargas, sombras, protecciones, precios y garantía antes de instalar.'},
+      {title:'Anexo de cálculo',text:'Consumo = cantidad × W × horas ÷ 1,000. Producción diaria = kWp × horas solares pico × factor de rendimiento. Energía evitada = mín(consumo diario, producción diaria aprovechable) × días de clase. Recuperación simple = inversión ÷ ahorro anual.'},
+      {title:'Referencias técnicas y comerciales',links:catalogLinks}
+    ],responsable);
   }
   window.addEventListener('beforeprint',schoolReport);
-  el('print-study').onclick=()=>{schoolReport();window.print();};
+  el('print-study').onclick=()=>imprimirReporte(schoolReport);
   const {daylight,panelNormal,solar,drawAnalysis}=solarStudio(el,state,formatValue,()=>Number(el('light').value));
   const view=el('room');
   let model=null, mode='cut', placing=false;

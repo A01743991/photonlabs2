@@ -67,3 +67,6 @@ body .limit-warning:not([hidden]) {display:block;background:#ffedeb;color:#851e2
   .school-grid .advice {order:5}
   .school-grid .devices {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+#proyecto .report-action{margin:.25rem 0 .75rem;background:var(--gold);color:var(--navy);border:1px solid transparent;padding:.75rem 1rem;font-weight:800}
+#proyecto .report-action:focus-visible{outline:2px solid white;outline-offset:3px}
